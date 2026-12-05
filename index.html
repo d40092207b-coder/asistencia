@@ -137,6 +137,14 @@ tr:last-child td{border-bottom:0}
 .dgrid b{font-size:13px}.dgrid .input{padding:9px 8px;font-size:14px}
 .dhead{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .dias{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.cfg-row{display:flex;gap:20px;align-items:center;justify-content:space-between;padding:6px 0 14px}
+.cfg-note{background:var(--bg);border-radius:12px;padding:14px;font-size:13px;color:var(--muted);line-height:1.6}
+.switch{position:relative;width:52px;height:30px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:#cbd5e1;border-radius:999px;cursor:pointer;transition:.2s}
+.switch span::before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch input:checked+span{background:var(--ok)}
+.switch input:checked+span::before{transform:translateX(22px)}
 /* Modales / toast */
 .ov{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
 .ov.show{display:flex}
@@ -235,7 +243,7 @@ tr:last-child td{border-bottom:0}
       <a data-sec="empleados"><svg class="ic"><use href="#i-users"/></svg>Empleados</a>
       <a data-sec="biometria"><svg class="ic"><use href="#i-fp"/></svg>Biometría <span class="pill hidden" id="nav-pend">0</span></a>
       <a data-sec="reportes"><svg class="ic"><use href="#i-chart"/></svg>Reportes <span class="soon">Pronto</span></a>
-      <a data-sec="config"><svg class="ic"><use href="#i-gear"/></svg>Configuración <span class="soon">Pronto</span></a>
+      <a data-sec="config"><svg class="ic"><use href="#i-gear"/></svg>Configuración</a>
     </nav>
     <div class="side-f"><a onclick="salir()"><svg class="ic"><use href="#i-out"/></svg>Cerrar sesión</a></div>
   </aside>
@@ -283,7 +291,17 @@ tr:last-child td{border-bottom:0}
       </div>
 
       <div id="sec-reportes" class="hidden"><div class="card soon-card"><svg class="ic" style="width:40px;height:40px"><use href="#i-chart"/></svg><h3 style="margin-top:10px">Reportes detallados</h3>Disponible próximamente.</div></div>
-      <div id="sec-config" class="hidden"><div class="card soon-card"><svg class="ic" style="width:40px;height:40px"><use href="#i-gear"/></svg><h3 style="margin-top:10px">Configuración general</h3>Disponible próximamente.</div></div>
+      <div id="sec-config" class="hidden">
+        <div class="card" style="max-width:660px">
+          <h3>Seguridad de la marcación</h3>
+          <div class="cfg-row">
+            <div><b>Exigir huella para marcar</b>
+              <p class="sub" style="margin:4px 0 0">Desactivado: quien aún no tenga huella vinculada marca con su DNI. Activado: todos deben validar con la huella de su celular.</p></div>
+            <label class="switch"><input type="checkbox" id="cfg-huella" onchange="cambiarHuellaObl(this)"><span></span></label>
+          </div>
+          <div id="cfg-estado" class="cfg-note"></div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -318,6 +336,7 @@ tr:last-child td{border-bottom:0}
     <button class="btn ghost sm" onclick="copiarLunes()">Copiar Lunes a Lun–Vie</button>
     <button class="btn ghost sm" onclick="limpiarHorario()">Limpiar todo</button>
   </div>
+  <div style="margin-top:14px"><button class="btn danger sm" onclick="eliminarDesdeEdicion()">Eliminar empleado</button></div>
   <div class="mbtns"><button class="btn ghost" onclick="cerrarModal('m-edit')">Cancelar</button><button id="b-edit" class="btn" onclick="guardarEdicion()">Guardar cambios</button></div>
 </div></div>
 
@@ -467,8 +486,10 @@ function cargarEmpleado() {
     $('e-hor').textContent = p.horario === 'Sin turno hoy' ? 'Sin turno' : p.horario;
     $('e-ent').textContent = p.entrada || '--:--';
     $('e-sal').textContent = p.salida || '--:--';
-    $('b-ent').disabled = !!p.entrada || p.horario === 'Sin turno hoy';
-    $('b-sal').disabled = !p.entrada || !!p.salida;
+    const bloq = p.obligatoria && p.bio !== 'Registrado';
+    $('b-ent').disabled = bloq || !!p.entrada || p.horario === 'Sin turno hoy';
+    $('b-sal').disabled = bloq || !p.entrada || !!p.salida;
+    if (bloq) { $('e-msg').style.color = 'var(--bad)'; $('e-msg').textContent = 'La huella es obligatoria: vincúlala para poder marcar.'; }
     renderBioEmpleado(p);
   });
 }
@@ -478,7 +499,7 @@ function renderBioEmpleado(p) {
     box.innerHTML = '<div class="fp-wrap ok"><svg class="ic"><use href="#i-shield"/></svg></div><h3>Huella vinculada</h3><p>Tu huella valida cada marcación' + (p.fechaBio ? ' (desde ' + esc(p.fechaBio) + ')' : '') + '.</p>';
   } else {
     box.innerHTML = '<div class="fp-wrap" id="e-fp"><span class="beam"></span><svg class="ic"><use href="#i-fp"/></svg></div><h3>Vincula tu huella</h3>' +
-      '<p>Pide tu código al administrador (vence en 15 min), ingrésalo y luego confirma con la huella o el rostro de tu celular.</p>' +
+      '<p>' + (p.obligatoria ? '<b>La huella es obligatoria.</b> ' : 'Es opcional por ahora: puedes marcar con tu DNI. ') + 'Pide tu código al administrador (vence en 15 min), ingrésalo y confirma con la huella o el rostro de tu celular.</p>' +
       '<div class="code-row"><input id="token-input" class="input" placeholder="BIO-XXXXXX" maxlength="10"><button id="b-vinc" class="btn" onclick="vincular()">Activar</button></div>' +
       '<div id="vinc-msg" class="msg" style="font-size:13px"></div>';
   }
@@ -572,10 +593,11 @@ function renderTodo() {
   const ring = ringHTML(s);
   $('dash-ring').innerHTML = ring; $('bio-ring').innerHTML = ring;
   renderEmpleados(); renderPendientes();
+  renderConfig();
 
   $('bio-hist').innerHTML = DATA.historial.length ? DATA.historial.map(h =>
     '<li><span class="t">' + esc(h.ts) + '</span><div style="flex:1"><b>' + esc(h.nombre) + '</b><br><small style="color:var(--muted)">' + esc(h.detalle) + '</small></div>' +
-    '<span class="badge ' + ({HUELLA_VINCULADA:'b-ok',CODIGO_GENERADO:'b-info',HUELLA_REVOCADA:'b-bad',ACCESO_BLOQUEADO:'b-warn'}[h.evento] || 'b-gray') + '">' + esc(h.evento.replace('_', ' ').toLowerCase()) + '</span></li>'
+    '<span class="badge ' + ({HUELLA_VINCULADA:'b-ok',CODIGO_GENERADO:'b-info',HUELLA_REVOCADA:'b-bad',ACCESO_BLOQUEADO:'b-warn',HUELLA_RECHAZADA:'b-bad',EMPLEADO_ELIMINADO:'b-bad',EMPLEADO_EDITADO:'b-info',CONFIG_CAMBIADA:'b-warn'}[h.evento] || 'b-gray') + '">' + esc(h.evento.replace(/_/g, ' ').toLowerCase()) + '</span></li>'
   ).join('') : '<div class="empty">Sin eventos biométricos todavía.</div>';
 }
 function ringHTML(s) {
@@ -583,9 +605,9 @@ function ringHTML(s) {
   return '<div class="ring-box"><div class="ring" style="--p:' + p + '"><div><span><b>' + p + '%</b><small>vinculado</small></span></div></div><div class="legend">' +
     '<div><i style="background:var(--ok)"></i>Registrados: <b>' + s.registrados + '</b></div>' +
     '<div><i style="background:#3b82f6"></i>En proceso: <b>' + s.enProceso + '</b></div>' +
-    '<div><i style="background:#f59e0b"></i>Pendientes: <b>' + s.pendientes + '</b></div></div></div>';
+    '<div><i style="background:#f59e0b"></i>Sin huella: <b>' + s.pendientes + '</b></div></div></div>';
 }
-function badgeBio(b) { return '<span class="badge ' + (b === 'Registrado' ? 'b-ok' : b === 'En proceso' ? 'b-info' : 'b-warn') + '">' + esc(b) + '</span>'; }
+function badgeBio(b) { return '<span class="badge ' + (b === 'Registrado' ? 'b-ok' : b === 'En proceso' ? 'b-info' : 'b-warn') + '">' + esc(b === 'Pendiente' ? 'Sin huella' : b) + '</span>'; }
 
 function renderEmpleados() {
   const q = ($('buscar').value || '').toLowerCase();
@@ -647,6 +669,30 @@ function guardarEdicion() {
     busy(b, false); toast(r.msg, r.success ? 'ok' : 'err');
     if (r.success) { cerrarModal('m-edit'); cargarDatos(); }
   });
+}
+
+/* Configuración y eliminación */
+function renderConfig() {
+  $('cfg-huella').checked = !!(DATA.config && DATA.config.huellaObligatoria);
+  const emp = DATA.lista.filter(p => p.rol !== 'ADMIN');
+  const sin = emp.filter(p => p.bio !== 'Registrado');
+  $('cfg-estado').innerHTML = '<b>' + (emp.length - sin.length) + ' de ' + emp.length + '</b> empleados ya tienen huella vinculada.' +
+    (sin.length ? '<br>Sin huella: ' + sin.map(p => esc(p.nombre)).join(', ') + '.' : '<br>Todos están listos para exigir la huella.');
+}
+function cambiarHuellaObl(cb) {
+  if (cb.checked) {
+    cb.checked = false;
+    const n = DATA.lista.filter(p => p.rol !== 'ADMIN' && p.bio !== 'Registrado').length;
+    confirmar('¿Exigir huella a todos?', n ? n + ' empleado(s) sin huella no podrán marcar hasta vincularla.' : 'Todos los empleados ya tienen huella vinculada.', () => guardarObl(true));
+  } else guardarObl(false);
+}
+function guardarObl(v) {
+  run('guardarConfig', [SES, { huellaObligatoria: v }], r => { toast(v ? 'Huella obligatoria activada' : 'Huella opcional activada', 'ok'); cargarDatos(); });
+}
+function eliminarDesdeEdicion() {
+  const dni = $('ed-dni').value, nom = $('ed-nombre').value;
+  confirmar('¿Eliminar a ' + nom + '?', 'Se borrará su ficha, horario y huella. Sus marcaciones pasadas se conservan en la hoja Registros. No se puede deshacer.', () =>
+    run('eliminarEmpleado', [SES, dni], r => { toast(r.msg, r.success ? 'ok' : 'err'); if (r.success) { cerrarModal('m-edit'); cargarDatos(); } }));
 }
 
 /* Registro de huella (admin) */
