@@ -129,6 +129,14 @@ tr:last-child td{border-bottom:0}
 .pend{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f1f4f9}.pend:last-child{border:0}.pend .who{flex:1}
 .soon-card{text-align:center;padding:60px 20px;color:var(--muted)}
 
+.fpbtn{border:0;cursor:pointer;font:inherit}
+.fpbtn:active{transform:scale(.96)}
+.or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:4px 0 16px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.dgrid{display:grid;grid-template-columns:78px 1fr 1fr;gap:8px;align-items:center;margin-bottom:8px}
+.dgrid b{font-size:13px}.dgrid .input{padding:9px 8px;font-size:14px}
+.dhead{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.dias{font-size:12px;color:var(--muted);letter-spacing:.02em}
 /* Modales / toast */
 .ov{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
 .ov.show{display:flex}
@@ -181,11 +189,12 @@ tr:last-child td{border-bottom:0}
   </div>
   <div class="login-side">
     <div class="card">
-      <div class="fp-wrap"><svg class="ic"><use href="#i-fp"/></svg></div>
+      <button id="fp-login" class="fp-wrap fpbtn" onclick="loginHuella()" aria-label="Ingresar con huella"><span class="beam"></span><svg class="ic"><use href="#i-fp"/></svg></button>
       <h2>Bienvenido</h2>
-      <p class="sub">Ingresa tu DNI para continuar</p>
+      <p class="sub" id="lg-quien">Toca el círculo para ingresar con tu huella</p>
+      <div class="or"><span>o ingresa con tu DNI</span></div>
       <div class="field"><input id="dni-login" class="input" placeholder="Número de DNI" maxlength="8" inputmode="numeric" autocomplete="off" style="text-align:center;font-size:18px;letter-spacing:.2em"></div>
-      <button id="btn-login" class="btn block" onclick="login()">Ingresar</button>
+      <button id="btn-login" class="btn block" onclick="login()">Ingresar con DNI</button>
       <div id="login-error" class="err"></div>
     </div>
   </div>
@@ -258,7 +267,7 @@ tr:last-child td{border-bottom:0}
         <div class="card">
           <div class="tools"><input id="buscar" class="input" placeholder="Buscar por nombre o DNI..." oninput="renderEmpleados()"></div>
           <div class="tbl-wrap"><table>
-            <thead><tr><th>Empleado</th><th>Rol</th><th>Huella</th><th>Última marca hoy</th><th style="text-align:right">Acción</th></tr></thead>
+            <thead><tr><th>Empleado</th><th>Rol</th><th>Huella</th><th>Días</th><th>Última marca hoy</th><th style="text-align:right">Acción</th></tr></thead>
             <tbody id="tb-emp"></tbody>
           </table></div>
         </div>
@@ -294,6 +303,24 @@ tr:last-child td{border-bottom:0}
   <div class="mbtns"><button class="btn ghost" onclick="cerrarModal('m-nuevo')">Cancelar</button><button id="b-guardar" class="btn" onclick="guardarEmpleado()">Guardar</button></div>
 </div></div>
 
+<!-- MODAL EDITAR EMPLEADO -->
+<div id="m-edit" class="ov"><div class="modal" style="max-width:500px">
+  <h3>Editar empleado</h3><p class="sub" style="margin-bottom:16px" id="ed-sub"></p>
+  <div class="field"><label class="lb">Nombre completo</label><input id="ed-nombre" class="input"></div>
+  <div class="row2">
+    <div class="field"><label class="lb">DNI</label><input id="ed-dni" class="input" disabled></div>
+    <div class="field"><label class="lb">Rol</label><select id="ed-rol" class="input"><option value="EMPLEADO">Empleado</option><option value="ADMIN">Administrador</option></select></div>
+  </div>
+  <label class="lb">Horario semanal <span style="font-weight:400">(deja vacío el día sin turno)</span></label>
+  <div class="dgrid"><span></span><span class="dhead">Entrada</span><span class="dhead">Salida</span></div>
+  <div id="ed-dias"></div>
+  <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+    <button class="btn ghost sm" onclick="copiarLunes()">Copiar Lunes a Lun–Vie</button>
+    <button class="btn ghost sm" onclick="limpiarHorario()">Limpiar todo</button>
+  </div>
+  <div class="mbtns"><button class="btn ghost" onclick="cerrarModal('m-edit')">Cancelar</button><button id="b-edit" class="btn" onclick="guardarEdicion()">Guardar cambios</button></div>
+</div></div>
+
 <!-- MODAL HUELLA -->
 <div id="m-huella" class="ov"><div class="modal" style="text-align:center">
   <div class="fp-wrap" id="h-fp"><span class="beam"></span><svg class="ic"><use href="#i-fp"/></svg></div>
@@ -315,7 +342,7 @@ tr:last-child td{border-bottom:0}
 /* ====== CONEXIÓN ======
    Si esta página está alojada fuera de Apps Script (GitHub Pages, etc.), pega aquí la URL
    de tu implementación de Apps Script (termina en /exec). Dentro de Apps Script se ignora. */
-const API_URL = 'https://script.google.com/macros/s/AKfycbyj57Wm6ZD1IQuHLBQWrbeuRLEkn0FDaKLgc9T57umhiws-eZp6OXeZNs3u-QjkCdY/exec';
+const API_URL = 'https://script.google.com/a/macros/perueduca.edu.pe/s/AKfycbyj57Wm6ZD1IQuHLBQWrbeuRLEkn0FDaKLgc9T57umhiws-eZp6OXeZNs3u-QjkCdY/exec';
 if (!(window.google && google.script && google.script.run)) {
   const mk = (ok, ko) => new Proxy({}, { get: (_, fn) =>
     fn === 'withSuccessHandler' ? f => mk(f, ko) :
@@ -379,6 +406,18 @@ function confirmar(tit, txt, cb) { $('c-tit').textContent = tit; $('c-txt').text
 function salir() { if (SES) google.script.run.cerrarSesion(SES); location.reload(); }
 
 /* ---------- LOGIN ---------- */
+function recordado() { try { return JSON.parse(localStorage.getItem('bio_last')); } catch (e) { return null; } }
+function recordar(res, dni) { try { if (res.rol !== 'ADMIN') localStorage.setItem('bio_last', JSON.stringify({ dni: dni, nombre: res.nombre })); } catch (e) {} }
+function mostrarRecordado() {
+  const u = recordado();
+  $('lg-quien').textContent = u ? 'Hola, ' + u.nombre + '. Toca el círculo para ingresar con tu huella' : 'Toca el círculo para ingresar con tu huella';
+}
+function entrar(res, dni) {
+  SES = res.sesion; ROL = res.rol; recordar(res, dni);
+  if (res.rol === 'ADMIN') { pantalla('s-admin'); cargarDatos(); }
+  else { pantalla('s-emp'); cargarEmpleado(); }
+}
+
 function login() {
   const dni = $('dni-login').value, err = $('login-error'), btn = $('btn-login');
   err.textContent = '';
@@ -388,10 +427,33 @@ function login() {
     .withSuccessHandler(res => {
       busy(btn, false);
       if (!res.valido) { err.textContent = res.msg; return; }
-      SES = res.sesion; ROL = res.rol;
-      if (res.rol === 'ADMIN') { pantalla('s-admin'); cargarDatos(); }
-      else { pantalla('s-emp'); cargarEmpleado(); }
+      entrar(res, dni);
     }).iniciarSesion(dni);
+}
+
+function loginHuella() {
+  const err = $('login-error'), fp = $('fp-login');
+  err.textContent = '';
+  const nd = huellaNoDisponible();
+  if (nd) { err.textContent = nd; return; }
+  const typed = $('dni-login').value, u = recordado();
+  const dni = typed.length === 8 ? typed : (u && u.dni);
+  if (!dni) { err.textContent = 'La primera vez, escribe tu DNI abajo. Luego podrás entrar solo con la huella.'; $('dni-login').focus(); return; }
+  const mal = t => { fp.classList.remove('scan'); err.textContent = t; };
+  fp.classList.add('scan');
+  google.script.run.withFailureHandler(e => mal(((e && e.message) || 'No se pudo conectar.').replace(/^Error:\s*/, ''))).withSuccessHandler(d => {
+    navigator.credentials.get({ publicKey: {
+      challenge: b64d(d.challenge), rpId: d.rp, timeout: 60000, userVerification: 'required',
+      allowCredentials: [{ type: 'public-key', id: b64d(d.credId) }]
+    } }).then(c => {
+      const r = c.response;
+      google.script.run.withFailureHandler(e => mal('No se pudo conectar.')).withSuccessHandler(res => {
+        fp.classList.remove('scan');
+        if (!res.valido) return mal(res.msg);
+        entrar(res, dni);
+      }).iniciarSesionHuella(dni, d.ticket, { ad: b64e(r.authenticatorData), cdj: b64e(r.clientDataJSON), sig: b64e(r.signature) });
+    }).catch(e => mal(errHuella(e)));
+  }).desafioLogin(dni);
 }
 
 /* ---------- EMPLEADO ---------- */
@@ -531,11 +593,12 @@ function renderEmpleados() {
   $('tb-emp').innerHTML = l.length ? l.map(p =>
     '<tr><td><div class="who"><div class="av">' + esc(ini(p.nombre)) + '</div><div><b>' + esc(p.nombre) + '</b><small>DNI ' + esc(p.dni) + '</small></div></div></td>' +
     '<td>' + (p.rol === 'ADMIN' ? '<span class="badge b-info">Admin</span>' : 'Empleado') + '</td><td>' + badgeBio(p.bio) + '</td>' +
-    '<td style="color:var(--muted)">' + esc(p.ultima) + '</td><td style="text-align:right">' +
+    '<td class="dias">' + (p.dias.length ? esc(p.dias.join(' ')) : '<span style="color:var(--bad);font-weight:700">Sin horario</span>') + '</td>' +
+    '<td style="color:var(--muted)">' + esc(p.ultima) + '</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" onclick="abrirEditar(\'' + esc(p.dni) + '\')">Editar</button> ' +
     (p.bio === 'Registrado'
       ? '<button class="btn danger sm" onclick="revocar(\'' + esc(p.dni) + '\')">Reiniciar huella</button>'
       : '<button class="btn sm" onclick="abrirHuella(\'' + esc(p.dni) + '\')">Registrar huella</button>') + '</td></tr>'
-  ).join('') : '<tr><td colspan="5"><div class="empty">Sin resultados.</div></td></tr>';
+  ).join('') : '<tr><td colspan="6"><div class="empty">Sin resultados.</div></td></tr>';
 }
 function renderPendientes() {
   const l = DATA.lista.filter(p => p.bio !== 'Registrado');
@@ -554,6 +617,35 @@ function guardarEmpleado() {
   run('crearNuevoEmpleado', [SES, d], r => {
     busy(b, false); toast(r.msg, r.success ? 'ok' : 'err');
     if (r.success) { cerrarModal('m-nuevo'); cargarDatos(); }
+  });
+}
+
+/* Editar empleado */
+const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+$('ed-dias').innerHTML = DIAS.map((d, i) =>
+  '<div class="dgrid"><b>' + d + '</b><input type="time" class="input" id="ed-h' + (i * 2) + '"><input type="time" class="input" id="ed-h' + (i * 2 + 1) + '"></div>').join('');
+function abrirEditar(dni) {
+  run('obtenerEmpleado', [SES, dni], e => {
+    $('ed-sub').textContent = 'Cambia el nombre, el rol o los días y horas de trabajo.';
+    $('ed-nombre').value = e.nombre; $('ed-dni').value = e.dni; $('ed-rol').value = e.rol;
+    e.horarios.forEach((h, i) => $('ed-h' + i).value = h || '');
+    abrirModal('m-edit');
+  });
+}
+function copiarLunes() {
+  const e = $('ed-h0').value, s = $('ed-h1').value;
+  if (!e || !s) return toast('Primero completa la entrada y salida del lunes.', 'err');
+  for (let d = 1; d < 5; d++) { $('ed-h' + d * 2).value = e; $('ed-h' + (d * 2 + 1)).value = s; }
+}
+function limpiarHorario() { for (let i = 0; i < 14; i++) $('ed-h' + i).value = ''; }
+function guardarEdicion() {
+  const h = []; for (let i = 0; i < 14; i++) h.push($('ed-h' + i).value);
+  const d = { dni: $('ed-dni').value, nombre: $('ed-nombre').value.trim(), rol: $('ed-rol').value, horarios: h };
+  if (!d.nombre) return toast('El nombre no puede estar vacío.', 'err');
+  const b = $('b-edit'); busy(b, true);
+  run('actualizarEmpleado', [SES, d], r => {
+    busy(b, false); toast(r.msg, r.success ? 'ok' : 'err');
+    if (r.success) { cerrarModal('m-edit'); cargarDatos(); }
   });
 }
 
@@ -604,6 +696,7 @@ function revocar(dni) {
     run('revocarBiometria', [SES, dni], r => { toast(r.msg, r.success ? 'ok' : 'err'); cargarDatos(); }));
 }
 
+mostrarRecordado();
 $('dni-login').addEventListener('input', SOLO_NUM);
 $('dni-login').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
 $('n-dni').addEventListener('input', SOLO_NUM);
