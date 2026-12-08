@@ -274,9 +274,9 @@ tr:last-child td{border-bottom:0}
       <!-- Empleados -->
       <div id="sec-empleados" class="hidden">
         <div class="card">
-          <div class="tools"><input id="buscar" class="input" placeholder="Buscar por nombre o DNI..." oninput="renderEmpleados()"></div>
+          <div class="tools"><input id="buscar" class="input" placeholder="Buscar por nombre o DNI..." oninput="renderEmpleados()"><select id="f-nivel" class="input" style="max-width:200px" onchange="renderEmpleados()"></select></div>
           <div class="tbl-wrap"><table>
-            <thead><tr><th>Empleado</th><th>Rol</th><th>Huella</th><th>Días</th><th>Última marca hoy</th><th style="text-align:right">Acción</th></tr></thead>
+            <thead><tr><th>Empleado</th><th>Cargo / Nivel</th><th>Huella</th><th>Días</th><th>Última marca hoy</th><th style="text-align:right">Acción</th></tr></thead>
             <tbody id="tb-emp"></tbody>
           </table></div>
         </div>
@@ -312,6 +312,16 @@ tr:last-child td{border-bottom:0}
           <div class="field" style="max-width:220px"><label class="lb">Minutos de anticipación</label><input id="cfg-min" type="number" min="0" max="240" class="input"></div>
           <button class="btn" onclick="guardarMarcacion()">Guardar</button>
         </div>
+        <div class="card" style="max-width:660px;margin-top:18px">
+          <h3>Catálogos</h3>
+          <p class="sub" style="margin:0 0 14px">Una línea por elemento. En cargos escribe «Nombre | Grupo» (Directivo, Docente o Auxiliar).</p>
+          <div class="field"><label class="lb">Cargos</label><textarea id="cat-cargos" class="input" rows="5"></textarea></div>
+          <div class="row2">
+            <div class="field"><label class="lb">Niveles</label><textarea id="cat-niveles" class="input" rows="3"></textarea></div>
+            <div class="field"><label class="lb">Condiciones</label><textarea id="cat-conds" class="input" rows="4"></textarea></div>
+          </div>
+          <button class="btn" onclick="guardarCatalogos()">Guardar catálogos</button>
+        </div>
       </div>
     </div>
   </div>
@@ -324,6 +334,14 @@ tr:last-child td{border-bottom:0}
   <div class="row2">
     <div class="field"><label class="lb">DNI</label><input id="ed-dni" class="input" maxlength="8" inputmode="numeric" disabled></div>
     <div class="field"><label class="lb">Rol</label><select id="ed-rol" class="input"><option value="EMPLEADO">Empleado</option><option value="ADMIN">Administrador</option></select></div>
+  </div>
+  <div class="row2">
+    <div class="field"><label class="lb">Cargo</label><select id="ed-cargo" class="input"></select></div>
+    <div class="field"><label class="lb">Nivel</label><select id="ed-nivel" class="input"></select></div>
+  </div>
+  <div class="row2">
+    <div class="field"><label class="lb">Condición</label><select id="ed-cond" class="input"></select></div>
+    <div class="field"><label class="lb">Jornada laboral</label><div style="display:flex;gap:8px"><input id="ed-jh" type="number" min="1" max="60" class="input" placeholder="Horas"><select id="ed-jt" class="input" style="max-width:92px"><option>HP</option><option>HC</option></select></div></div>
   </div>
   <label class="lb">Horario semanal <span style="font-weight:400">(deja vacío el día sin turno)</span></label>
   <div class="dgrid"><span></span><span class="dhead">Entrada</span><span class="dhead">Salida</span></div>
@@ -601,7 +619,7 @@ function renderTodo() {
 
   const ring = ringHTML(s);
   $('dash-ring').innerHTML = ring; $('bio-ring').innerHTML = ring;
-  renderEmpleados(); renderPendientes();
+  llenarSelects(); renderEmpleados(); renderPendientes();
   renderConfig();
 
   $('bio-hist').innerHTML = DATA.historial.length ? DATA.historial.map(h =>
@@ -618,12 +636,22 @@ function ringHTML(s) {
 }
 function badgeBio(b) { return '<span class="badge ' + (b === 'Registrado' ? 'b-ok' : b === 'En proceso' ? 'b-info' : 'b-warn') + '">' + esc(b === 'Pendiente' ? 'Sin huella' : b) + '</span>'; }
 
+function llenarSelects() {
+  const c = DATA.catalogos; if (!c) return;
+  const op = (a, vacio) => '<option value="">' + vacio + '</option>' + a.map(x => '<option>' + esc(x) + '</option>').join('');
+  const v = $('f-nivel').value;
+  $('ed-cargo').innerHTML = op(c.cargos.map(x => x.n), 'Elige cargo');
+  $('ed-nivel').innerHTML = op(c.niveles, 'Elige nivel');
+  $('ed-cond').innerHTML = op(c.condiciones, '(sin condición)');
+  $('f-nivel').innerHTML = op(c.niveles, 'Todos los niveles'); $('f-nivel').value = v;
+}
 function renderEmpleados() {
   const q = ($('buscar').value || '').toLowerCase();
-  const l = DATA.lista.filter(p => !q || p.nombre.toLowerCase().indexOf(q) >= 0 || p.dni.indexOf(q) >= 0);
+  const nv = $('f-nivel').value;
+  const l = DATA.lista.filter(p => (!nv || p.nivel === nv) && (!q || p.nombre.toLowerCase().indexOf(q) >= 0 || p.dni.indexOf(q) >= 0));
   $('tb-emp').innerHTML = l.length ? l.map(p =>
     '<tr><td><div class="who"><div class="av">' + esc(ini(p.nombre)) + '</div><div><b>' + esc(p.nombre) + '</b><small>DNI ' + esc(p.dni) + '</small></div></div></td>' +
-    '<td>' + (p.rol === 'ADMIN' ? '<span class="badge b-info">Admin</span>' : 'Empleado') + '</td><td>' + badgeBio(p.bio) + '</td>' +
+    '<td>' + (p.cargo ? esc(p.cargo) : '<span style="color:var(--bad)">Sin cargo</span>') + '<br><small style="color:var(--muted)">' + (p.nivel ? esc(p.nivel) : '<span style="color:var(--bad)">Sin nivel</span>') + (p.rol === 'ADMIN' ? ' · Admin' : '') + '</small>' + '</td><td>' + badgeBio(p.bio) + '</td>' +
     '<td class="dias">' + (p.dias.length ? esc(p.dias.join(' ')) : '<span style="color:var(--bad);font-weight:700">Sin horario</span>') + '</td>' +
     '<td style="color:var(--muted)">' + esc(p.ultima) + '</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" onclick="abrirEditar(\'' + esc(p.dni) + '\')">Editar</button> ' +
     (p.bio === 'Registrado'
@@ -646,6 +674,7 @@ function abrirNuevo() {
   $('ed-tit').textContent = 'Nuevo empleado';
   $('ed-sub').textContent = 'Define el horario de cada día; deja vacío el día sin turno.';
   $('ed-nombre').value = ''; $('ed-dni').value = ''; $('ed-dni').disabled = false; $('ed-rol').value = 'EMPLEADO';
+  $('ed-cargo').value = ''; $('ed-nivel').value = ''; $('ed-cond').value = ''; $('ed-jh').value = ''; $('ed-jt').value = 'HP';
   limpiarHorario(); $('ed-del-box').classList.add('hidden');
   abrirModal('m-edit');
 }
@@ -659,6 +688,7 @@ function abrirEditar(dni) {
     ED_NUEVO = false; $('ed-tit').textContent = 'Editar empleado'; $('ed-dni').disabled = true; $('ed-del-box').classList.remove('hidden');
     $('ed-sub').textContent = 'Cambia el nombre, el rol o los días y horas de trabajo.';
     $('ed-nombre').value = e.nombre; $('ed-dni').value = e.dni; $('ed-rol').value = e.rol;
+    $('ed-cargo').value = e.cargo; $('ed-nivel').value = e.nivel; $('ed-cond').value = e.condicion; $('ed-jh').value = e.jornadaHoras; $('ed-jt').value = e.jornadaTipo || 'HP';
     e.horarios.forEach((h, i) => $('ed-h' + i).value = h || '');
     abrirModal('m-edit');
   });
@@ -671,8 +701,10 @@ function copiarLunes() {
 function limpiarHorario() { for (let i = 0; i < 14; i++) $('ed-h' + i).value = ''; }
 function guardarEdicion() {
   const h = []; for (let i = 0; i < 14; i++) h.push($('ed-h' + i).value);
-  const d = { dni: $('ed-dni').value, nombre: $('ed-nombre').value.trim(), rol: $('ed-rol').value, horarios: h };
+  const d = { dni: $('ed-dni').value, nombre: $('ed-nombre').value.trim(), rol: $('ed-rol').value, horarios: h,
+    cargo: $('ed-cargo').value, nivel: $('ed-nivel').value, condicion: $('ed-cond').value, jornadaHoras: $('ed-jh').value, jornadaTipo: $('ed-jt').value };
   if (!d.nombre) return toast('El nombre no puede estar vacío.', 'err');
+  if (!d.cargo || !d.nivel) return toast('Elige el cargo y el nivel (Primaria o Secundaria).', 'err');
   if (ED_NUEVO && d.dni.length < 7) return toast('Ingresa el DNI (8 dígitos).', 'err');
   const b = $('b-edit'); busy(b, true);
   run(ED_NUEVO ? 'crearNuevoEmpleado' : 'actualizarEmpleado', [SES, d], r => {
@@ -684,6 +716,8 @@ function guardarEdicion() {
 /* Configuración y eliminación */
 function renderConfig() {
   $('cfg-huella').checked = !!(DATA.config && DATA.config.huellaObligatoria);
+  const ct = DATA.catalogos;
+  if (ct) { $('cat-cargos').value = ct.cargos.map(x => x.n + ' | ' + x.g).join('\n'); $('cat-niveles').value = ct.niveles.join('\n'); $('cat-conds').value = ct.condiciones.join('\n'); }
   const mc = (DATA.config && DATA.config.marcacion) || { salidaAnticipacionMin: 30, permitirAnticipacion: true };
   $('cfg-antic').checked = !!mc.permitirAnticipacion; $('cfg-min').value = mc.salidaAnticipacionMin; $('cfg-min').disabled = !mc.permitirAnticipacion;
   const emp = DATA.lista.filter(p => p.rol !== 'ADMIN');
@@ -697,6 +731,11 @@ function cambiarHuellaObl(cb) {
     const n = DATA.lista.filter(p => p.rol !== 'ADMIN' && p.bio !== 'Registrado').length;
     confirmar('¿Exigir huella a todos?', n ? n + ' empleado(s) sin huella no podrán marcar hasta vincularla.' : 'Todos los empleados ya tienen huella vinculada.', () => guardarObl(true));
   } else guardarObl(false);
+}
+function guardarCatalogos() {
+  const lineas = id => $(id).value.split('\n').map(x => x.trim()).filter(Boolean);
+  const c = { cargos: lineas('cat-cargos').map(l => { const p = l.split('|'); return { n: p[0].trim(), g: (p[1] || 'Docente').trim() }; }), niveles: lineas('cat-niveles'), condiciones: lineas('cat-conds') };
+  run('guardarCatalogos', [SES, c], r => { toast(r.success ? 'Catálogos guardados' : r.msg, r.success ? 'ok' : 'err'); if (r.success) cargarDatos(); });
 }
 function guardarMarcacion() {
   const m = { permitirAnticipacion: $('cfg-antic').checked, salidaAnticipacionMin: parseInt($('cfg-min').value, 10) };
