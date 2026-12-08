@@ -227,6 +227,7 @@ tr:last-child td{border-bottom:0}
         <button id="b-sal" class="btn bad" onclick="marcar('SALIDA')">Marcar salida</button>
       </div>
       <div id="e-msg" class="msg"></div>
+      <div id="e-nota" style="text-align:center;color:var(--muted);font-size:13px"></div>
 
       <div class="bio-box" id="bio-box"></div>
       <div style="text-align:center"><button class="linkbtn" onclick="salir()">Cerrar sesión</button></div>
@@ -301,32 +302,27 @@ tr:last-child td{border-bottom:0}
           </div>
           <div id="cfg-estado" class="cfg-note"></div>
         </div>
+        <div class="card" style="max-width:660px;margin-top:18px">
+          <h3>Marcación de salida</h3>
+          <div class="cfg-row">
+            <div><b>Permitir marcar la salida antes de la hora</b>
+              <p class="sub" style="margin:4px 0 0">Activado: el botón Salida se habilita unos minutos antes de que termine el turno. Desactivado: solo a la hora exacta.</p></div>
+            <label class="switch"><input type="checkbox" id="cfg-antic" onchange="$('cfg-min').disabled=!this.checked"><span></span></label>
+          </div>
+          <div class="field" style="max-width:220px"><label class="lb">Minutos de anticipación</label><input id="cfg-min" type="number" min="0" max="240" class="input"></div>
+          <button class="btn" onclick="guardarMarcacion()">Guardar</button>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- MODAL NUEVO EMPLEADO -->
-<div id="m-nuevo" class="ov"><div class="modal">
-  <h3>Nuevo empleado</h3><p class="sub" style="margin-bottom:18px">Luego podrás generar su código de huella.</p>
-  <div class="field"><label class="lb">Nombre completo</label><input id="n-nombre" class="input" placeholder="Ej: Juan Pérez"></div>
-  <div class="row2">
-    <div class="field"><label class="lb">DNI</label><input id="n-dni" class="input" maxlength="8" inputmode="numeric" placeholder="8 dígitos"></div>
-    <div class="field"><label class="lb">Rol</label><select id="n-rol" class="input"><option value="EMPLEADO">Empleado</option><option value="ADMIN">Administrador</option></select></div>
-  </div>
-  <div class="row2">
-    <div class="field"><label class="lb">Entrada (Lun–Vie)</label><input id="n-ent" type="time" class="input"></div>
-    <div class="field"><label class="lb">Salida (Lun–Vie)</label><input id="n-sal" type="time" class="input"></div>
-  </div>
-  <div class="mbtns"><button class="btn ghost" onclick="cerrarModal('m-nuevo')">Cancelar</button><button id="b-guardar" class="btn" onclick="guardarEmpleado()">Guardar</button></div>
-</div></div>
-
 <!-- MODAL EDITAR EMPLEADO -->
 <div id="m-edit" class="ov"><div class="modal" style="max-width:500px">
-  <h3>Editar empleado</h3><p class="sub" style="margin-bottom:16px" id="ed-sub"></p>
+  <h3 id="ed-tit">Editar empleado</h3><p class="sub" style="margin-bottom:16px" id="ed-sub"></p>
   <div class="field"><label class="lb">Nombre completo</label><input id="ed-nombre" class="input"></div>
   <div class="row2">
-    <div class="field"><label class="lb">DNI</label><input id="ed-dni" class="input" disabled></div>
+    <div class="field"><label class="lb">DNI</label><input id="ed-dni" class="input" maxlength="8" inputmode="numeric" disabled></div>
     <div class="field"><label class="lb">Rol</label><select id="ed-rol" class="input"><option value="EMPLEADO">Empleado</option><option value="ADMIN">Administrador</option></select></div>
   </div>
   <label class="lb">Horario semanal <span style="font-weight:400">(deja vacío el día sin turno)</span></label>
@@ -336,7 +332,7 @@ tr:last-child td{border-bottom:0}
     <button class="btn ghost sm" onclick="copiarLunes()">Copiar Lunes a Lun–Vie</button>
     <button class="btn ghost sm" onclick="limpiarHorario()">Limpiar todo</button>
   </div>
-  <div style="margin-top:14px"><button class="btn danger sm" onclick="eliminarDesdeEdicion()">Eliminar empleado</button></div>
+  <div id="ed-del-box" style="margin-top:14px"><button class="btn danger sm" onclick="eliminarDesdeEdicion()">Eliminar empleado</button></div>
   <div class="mbtns"><button class="btn ghost" onclick="cerrarModal('m-edit')">Cancelar</button><button id="b-edit" class="btn" onclick="guardarEdicion()">Guardar cambios</button></div>
 </div></div>
 
@@ -361,7 +357,7 @@ tr:last-child td{border-bottom:0}
 /* ====== CONEXIÓN ======
    Si esta página está alojada fuera de Apps Script (GitHub Pages, etc.), pega aquí la URL
    de tu implementación de Apps Script (termina en /exec). Dentro de Apps Script se ignora. */
-const API_URL = 'https://script.google.com/a/macros/perueduca.edu.pe/s/AKfycbyj57Wm6ZD1IQuHLBQWrbeuRLEkn0FDaKLgc9T57umhiws-eZp6OXeZNs3u-QjkCdY/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyj57Wm6ZD1IQuHLBQWrbeuRLEkn0FDaKLgc9T57umhiws-eZp6OXeZNs3u-QjkCdY/exec';
 if (!(window.google && google.script && google.script.run)) {
   const mk = (ok, ko) => new Proxy({}, { get: (_, fn) =>
     fn === 'withSuccessHandler' ? f => mk(f, ko) :
@@ -476,6 +472,19 @@ function loginHuella() {
 }
 
 /* ---------- EMPLEADO ---------- */
+let PANEL_T0 = 0;
+function refrescarSalida() {
+  const p = PANEL; if (!p) return;
+  const bloq = p.obligatoria && p.bio !== 'Registrado';
+  let espera = false;
+  if (p.entrada && !p.salida && p.salidaDesde) {
+    const t = p.salidaDesde.split(':');
+    espera = (p.ahoraMin + Math.floor((Date.now() - PANEL_T0) / 60000)) < (+t[0]) * 60 + (+t[1]);
+  }
+  $('b-sal').disabled = bloq || !p.entrada || !!p.salida || espera;
+  $('e-nota').textContent = (p.entrada && !p.salida && p.salidaDesde) ? 'Salida disponible desde las ' + p.salidaDesde : '';
+}
+setInterval(refrescarSalida, 20000);
 function cargarEmpleado() {
   $('e-fecha').textContent = new Date().toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
   clearInterval(clockT);
@@ -488,7 +497,7 @@ function cargarEmpleado() {
     $('e-sal').textContent = p.salida || '--:--';
     const bloq = p.obligatoria && p.bio !== 'Registrado';
     $('b-ent').disabled = bloq || !!p.entrada || p.horario === 'Sin turno hoy';
-    $('b-sal').disabled = bloq || !p.entrada || !!p.salida;
+    PANEL_T0 = Date.now(); refrescarSalida();
     if (bloq) { $('e-msg').style.color = 'var(--bad)'; $('e-msg').textContent = 'La huella es obligatoria: vincúlala para poder marcar.'; }
     renderBioEmpleado(p);
   });
@@ -631,15 +640,14 @@ function renderPendientes() {
 }
 
 /* Nuevo empleado */
-function abrirNuevo() { ['n-nombre','n-dni','n-ent','n-sal'].forEach(i => $(i).value = ''); $('n-rol').value = 'EMPLEADO'; abrirModal('m-nuevo'); }
-function guardarEmpleado() {
-  const d = { nombre: $('n-nombre').value.trim(), dni: $('n-dni').value, rol: $('n-rol').value, entrada: $('n-ent').value, salida: $('n-sal').value };
-  if (!d.nombre || d.dni.length !== 8) return toast('Completa nombre y DNI de 8 dígitos.', 'err');
-  const b = $('b-guardar'); busy(b, true);
-  run('crearNuevoEmpleado', [SES, d], r => {
-    busy(b, false); toast(r.msg, r.success ? 'ok' : 'err');
-    if (r.success) { cerrarModal('m-nuevo'); cargarDatos(); }
-  });
+let ED_NUEVO = false;
+function abrirNuevo() {
+  ED_NUEVO = true;
+  $('ed-tit').textContent = 'Nuevo empleado';
+  $('ed-sub').textContent = 'Define el horario de cada día; deja vacío el día sin turno.';
+  $('ed-nombre').value = ''; $('ed-dni').value = ''; $('ed-dni').disabled = false; $('ed-rol').value = 'EMPLEADO';
+  limpiarHorario(); $('ed-del-box').classList.add('hidden');
+  abrirModal('m-edit');
 }
 
 /* Editar empleado */
@@ -648,6 +656,7 @@ $('ed-dias').innerHTML = DIAS.map((d, i) =>
   '<div class="dgrid"><b>' + d + '</b><input type="time" class="input" id="ed-h' + (i * 2) + '"><input type="time" class="input" id="ed-h' + (i * 2 + 1) + '"></div>').join('');
 function abrirEditar(dni) {
   run('obtenerEmpleado', [SES, dni], e => {
+    ED_NUEVO = false; $('ed-tit').textContent = 'Editar empleado'; $('ed-dni').disabled = true; $('ed-del-box').classList.remove('hidden');
     $('ed-sub').textContent = 'Cambia el nombre, el rol o los días y horas de trabajo.';
     $('ed-nombre').value = e.nombre; $('ed-dni').value = e.dni; $('ed-rol').value = e.rol;
     e.horarios.forEach((h, i) => $('ed-h' + i).value = h || '');
@@ -664,8 +673,9 @@ function guardarEdicion() {
   const h = []; for (let i = 0; i < 14; i++) h.push($('ed-h' + i).value);
   const d = { dni: $('ed-dni').value, nombre: $('ed-nombre').value.trim(), rol: $('ed-rol').value, horarios: h };
   if (!d.nombre) return toast('El nombre no puede estar vacío.', 'err');
+  if (ED_NUEVO && d.dni.length < 7) return toast('Ingresa el DNI (8 dígitos).', 'err');
   const b = $('b-edit'); busy(b, true);
-  run('actualizarEmpleado', [SES, d], r => {
+  run(ED_NUEVO ? 'crearNuevoEmpleado' : 'actualizarEmpleado', [SES, d], r => {
     busy(b, false); toast(r.msg, r.success ? 'ok' : 'err');
     if (r.success) { cerrarModal('m-edit'); cargarDatos(); }
   });
@@ -674,6 +684,8 @@ function guardarEdicion() {
 /* Configuración y eliminación */
 function renderConfig() {
   $('cfg-huella').checked = !!(DATA.config && DATA.config.huellaObligatoria);
+  const mc = (DATA.config && DATA.config.marcacion) || { salidaAnticipacionMin: 30, permitirAnticipacion: true };
+  $('cfg-antic').checked = !!mc.permitirAnticipacion; $('cfg-min').value = mc.salidaAnticipacionMin; $('cfg-min').disabled = !mc.permitirAnticipacion;
   const emp = DATA.lista.filter(p => p.rol !== 'ADMIN');
   const sin = emp.filter(p => p.bio !== 'Registrado');
   $('cfg-estado').innerHTML = '<b>' + (emp.length - sin.length) + ' de ' + emp.length + '</b> empleados ya tienen huella vinculada.' +
@@ -685,6 +697,11 @@ function cambiarHuellaObl(cb) {
     const n = DATA.lista.filter(p => p.rol !== 'ADMIN' && p.bio !== 'Registrado').length;
     confirmar('¿Exigir huella a todos?', n ? n + ' empleado(s) sin huella no podrán marcar hasta vincularla.' : 'Todos los empleados ya tienen huella vinculada.', () => guardarObl(true));
   } else guardarObl(false);
+}
+function guardarMarcacion() {
+  const m = { permitirAnticipacion: $('cfg-antic').checked, salidaAnticipacionMin: parseInt($('cfg-min').value, 10) };
+  if (isNaN(m.salidaAnticipacionMin) || m.salidaAnticipacionMin < 0 || m.salidaAnticipacionMin > 240) return toast('Ingresa minutos entre 0 y 240.', 'err');
+  run('guardarConfig', [SES, { marcacion: m }], r => { toast(r.success ? 'Configuración guardada' : r.msg, r.success ? 'ok' : 'err'); if (r.success) cargarDatos(); });
 }
 function guardarObl(v) {
   run('guardarConfig', [SES, { huellaObligatoria: v }], r => { toast(v ? 'Huella obligatoria activada' : 'Huella opcional activada', 'ok'); cargarDatos(); });
@@ -745,7 +762,7 @@ function revocar(dni) {
 mostrarRecordado();
 $('dni-login').addEventListener('input', SOLO_NUM);
 $('dni-login').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
-$('n-dni').addEventListener('input', SOLO_NUM);
+$('ed-dni').addEventListener('input', SOLO_NUM);
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'token-input') vincular(); });
 </script>
 </body>
