@@ -343,6 +343,11 @@ tr:last-child td{border-bottom:0}
     <div class="field"><label class="lb">Condición</label><select id="ed-cond" class="input"></select></div>
     <div class="field"><label class="lb">Jornada laboral</label><div style="display:flex;gap:8px"><input id="ed-jh" type="number" min="1" max="60" class="input" placeholder="Horas"><select id="ed-jt" class="input" style="max-width:92px"><option>HP</option><option>HC</option></select></div></div>
   </div>
+  <div class="row2">
+    <div class="field"><label class="lb">Horario vigente desde</label><input id="ed-desde" type="date" class="input"></div>
+    <div class="field"><label class="lb">Hasta (opcional)</label><input id="ed-hasta" type="date" class="input"></div>
+  </div>
+  <p class="sub" style="font-size:12px;margin:-6px 0 12px">Si cambias la fecha de inicio se crea un horario nuevo y el anterior termina el día previo. Si la dejas igual, se corrige el horario actual.</p>
   <label class="lb">Horario semanal <span style="font-weight:400">(deja vacío el día sin turno)</span></label>
   <div class="dgrid"><span></span><span class="dhead">Entrada</span><span class="dhead">Salida</span></div>
   <div id="ed-dias"></div>
@@ -675,6 +680,7 @@ function abrirNuevo() {
   $('ed-sub').textContent = 'Define el horario de cada día; deja vacío el día sin turno.';
   $('ed-nombre').value = ''; $('ed-dni').value = ''; $('ed-dni').disabled = false; $('ed-rol').value = 'EMPLEADO';
   $('ed-cargo').value = ''; $('ed-nivel').value = ''; $('ed-cond').value = ''; $('ed-jh').value = ''; $('ed-jt').value = 'HP';
+  $('ed-desde').value = new Date().toLocaleDateString('sv-SE'); $('ed-hasta').value = '';
   limpiarHorario(); $('ed-del-box').classList.add('hidden');
   abrirModal('m-edit');
 }
@@ -690,6 +696,7 @@ function abrirEditar(dni) {
     $('ed-nombre').value = e.nombre; $('ed-dni').value = e.dni; $('ed-rol').value = e.rol;
     $('ed-cargo').value = e.cargo; $('ed-nivel').value = e.nivel; $('ed-cond').value = e.condicion; $('ed-jh').value = e.jornadaHoras; $('ed-jt').value = e.jornadaTipo || 'HP';
     e.horarios.forEach((h, i) => $('ed-h' + i).value = h || '');
+    $('ed-desde').value = e.desde || new Date().toLocaleDateString('sv-SE'); $('ed-hasta').value = e.hasta || '';
     abrirModal('m-edit');
   });
 }
@@ -701,9 +708,10 @@ function copiarLunes() {
 function limpiarHorario() { for (let i = 0; i < 14; i++) $('ed-h' + i).value = ''; }
 function guardarEdicion() {
   const h = []; for (let i = 0; i < 14; i++) h.push($('ed-h' + i).value);
-  const d = { dni: $('ed-dni').value, nombre: $('ed-nombre').value.trim(), rol: $('ed-rol').value, horarios: h,
+  const d = { dni: $('ed-dni').value, nombre: $('ed-nombre').value.trim(), rol: $('ed-rol').value, horarios: h, desde: $('ed-desde').value, hasta: $('ed-hasta').value,
     cargo: $('ed-cargo').value, nivel: $('ed-nivel').value, condicion: $('ed-cond').value, jornadaHoras: $('ed-jh').value, jornadaTipo: $('ed-jt').value };
   if (!d.nombre) return toast('El nombre no puede estar vacío.', 'err');
+  if (!d.desde) return toast('Indica desde qué fecha rige el horario.', 'err');
   if (!d.cargo || !d.nivel) return toast('Elige el cargo y el nivel (Primaria o Secundaria).', 'err');
   if (ED_NUEVO && d.dni.length < 7) return toast('Ingresa el DNI (8 dígitos).', 'err');
   const b = $('b-edit'); busy(b, true);
