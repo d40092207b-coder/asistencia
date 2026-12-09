@@ -500,12 +500,12 @@ function refrescarSalida() {
   const p = PANEL; if (!p) return;
   const bloq = p.obligatoria && p.bio !== 'Registrado';
   let espera = false;
-  if (p.entrada && !p.salida && p.salidaDesde) {
+  if (p.sigS && p.salidaDesde) {
     const t = p.salidaDesde.split(':');
     espera = (p.ahoraMin + Math.floor((Date.now() - PANEL_T0) / 60000)) < (+t[0]) * 60 + (+t[1]);
   }
-  $('b-sal').disabled = bloq || !p.entrada || !!p.salida || espera;
-  $('e-nota').textContent = (p.entrada && !p.salida && p.salidaDesde) ? 'Salida disponible desde las ' + p.salidaDesde : '';
+  $('b-sal').disabled = bloq || !p.sigS || espera;
+  $('e-nota').textContent = (p.sigS && p.salidaDesde) ? 'Salida disponible desde las ' + p.salidaDesde : '';
 }
 setInterval(refrescarSalida, 20000);
 function cargarEmpleado() {
@@ -519,7 +519,7 @@ function cargarEmpleado() {
     $('e-ent').textContent = p.entrada || '--:--';
     $('e-sal').textContent = p.salida || '--:--';
     const bloq = p.obligatoria && p.bio !== 'Registrado';
-    $('b-ent').disabled = bloq || !!p.entrada || p.horario === 'Sin turno hoy';
+    $('b-ent').disabled = bloq || !p.sigE;
     PANEL_T0 = Date.now(); refrescarSalida();
     if (bloq) { $('e-msg').style.color = 'var(--bad)'; $('e-msg').textContent = 'La huella es obligatoria: vincúlala para poder marcar.'; }
     renderBioEmpleado(p);
@@ -688,7 +688,8 @@ function abrirNuevo() {
 /* Editar empleado */
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 $('ed-dias').innerHTML = DIAS.map((d, i) =>
-  '<div class="dgrid"><b>' + d + '</b><input type="time" class="input" id="ed-h' + (i * 2) + '"><input type="time" class="input" id="ed-h' + (i * 2 + 1) + '"></div>').join('');
+  [0, 1].map(k => '<div class="dgrid"><b' + (k ? ' style="font-weight:400;color:var(--muted);font-size:12px"' : '') + '>' + (k ? 'turno 2' : d) +
+    '</b><input type="time" class="input" id="ed-h' + (i * 4 + k * 2) + '"><input type="time" class="input" id="ed-h' + (i * 4 + k * 2 + 1) + '"></div>').join('')).join('');
 function abrirEditar(dni) {
   run('obtenerEmpleado', [SES, dni], e => {
     ED_NUEVO = false; $('ed-tit').textContent = 'Editar empleado'; $('ed-dni').disabled = true; $('ed-del-box').classList.remove('hidden');
@@ -701,13 +702,13 @@ function abrirEditar(dni) {
   });
 }
 function copiarLunes() {
-  const e = $('ed-h0').value, s = $('ed-h1').value;
-  if (!e || !s) return toast('Primero completa la entrada y salida del lunes.', 'err');
-  for (let d = 1; d < 5; d++) { $('ed-h' + d * 2).value = e; $('ed-h' + (d * 2 + 1)).value = s; }
+  const v = [0, 1, 2, 3].map(i => $('ed-h' + i).value);
+  if (!v[0] || !v[1]) return toast('Primero completa la entrada y salida del lunes.', 'err');
+  for (let d = 1; d < 5; d++) v.forEach((x, i) => $('ed-h' + (d * 4 + i)).value = x);
 }
-function limpiarHorario() { for (let i = 0; i < 14; i++) $('ed-h' + i).value = ''; }
+function limpiarHorario() { for (let i = 0; i < 28; i++) $('ed-h' + i).value = ''; }
 function guardarEdicion() {
-  const h = []; for (let i = 0; i < 14; i++) h.push($('ed-h' + i).value);
+  const h = []; for (let i = 0; i < 28; i++) h.push($('ed-h' + i).value);
   const d = { dni: $('ed-dni').value, nombre: $('ed-nombre').value.trim(), rol: $('ed-rol').value, horarios: h, desde: $('ed-desde').value, hasta: $('ed-hasta').value,
     cargo: $('ed-cargo').value, nivel: $('ed-nivel').value, condicion: $('ed-cond').value, jornadaHoras: $('ed-jh').value, jornadaTipo: $('ed-jt').value };
   if (!d.nombre) return toast('El nombre no puede estar vacío.', 'err');
