@@ -168,6 +168,7 @@ tr:last-child td{border-bottom:0}
   .grid2{grid-template-columns:1fr}.content{padding:18px 16px 60px}.top{padding:14px 16px}
 }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 </head>
 <body>
 
@@ -243,6 +244,7 @@ tr:last-child td{border-bottom:0}
       <a data-sec="dashboard" class="on"><svg class="ic"><use href="#i-grid"/></svg>Dashboard</a>
       <a data-sec="empleados"><svg class="ic"><use href="#i-users"/></svg>Empleados</a>
       <a data-sec="biometria"><svg class="ic"><use href="#i-fp"/></svg>Biometría <span class="pill hidden" id="nav-pend">0</span></a>
+      <a data-sec="plantillas"><svg class="ic"><use href="#i-grid"/></svg>Plantillas Excel</a>
       <a data-sec="reportes"><svg class="ic"><use href="#i-chart"/></svg>Reportes <span class="soon">Pronto</span></a>
       <a data-sec="config"><svg class="ic"><use href="#i-gear"/></svg>Configuración</a>
     </nav>
@@ -289,6 +291,22 @@ tr:last-child td{border-bottom:0}
           <div class="card"><h3>Pendientes de vincular</h3><div id="bio-pend"></div></div>
         </div>
         <div class="card"><h3>Historial biométrico</h3><ul class="feed" id="bio-hist"></ul></div>
+      </div>
+
+      <div id="sec-plantillas" class="hidden">
+        <div class="grid2">
+          <div class="card"><h3>Empleados</h3>
+            <p class="sub" style="margin:0 0 14px">DNI, apellidos y nombres, cargo, nivel, condición, jornada y rol.</p>
+            <button class="btn ghost" onclick="descargarPlantilla('emp')">Descargar plantilla</button>
+            <label class="btn" style="cursor:pointer;margin-left:8px">Subir archivo<input type="file" accept=".xlsx" hidden onchange="leerExcel('emp', this)"></label>
+          </div>
+          <div class="card"><h3>Horarios</h3>
+            <p class="sub" style="margin:0 0 14px">Una fila por empleado y vigencia, con hasta 2 turnos por día.</p>
+            <button class="btn ghost" onclick="descargarPlantilla('hor')">Descargar plantilla</button>
+            <label class="btn" style="cursor:pointer;margin-left:8px">Subir archivo<input type="file" accept=".xlsx" hidden onchange="leerExcel('hor', this)"></label>
+          </div>
+        </div>
+        <p class="sub" style="margin-top:14px">Antes de guardar verás una vista previa con los errores de cada fila. Importa primero Empleados y después Horarios.</p>
       </div>
 
       <div id="sec-reportes" class="hidden"><div class="card soon-card"><svg class="ic" style="width:40px;height:40px"><use href="#i-chart"/></svg><h3 style="margin-top:10px">Reportes detallados</h3>Disponible próximamente.</div></div>
@@ -366,6 +384,14 @@ tr:last-child td{border-bottom:0}
   <p class="sub" id="h-sub" style="margin-bottom:0"></p>
   <div id="h-body"></div>
   <div class="mbtns"><button class="btn ghost" onclick="cerrarHuella()">Cerrar</button></div>
+</div></div>
+
+<!-- MODAL VISTA PREVIA DE IMPORTACIÓN -->
+<div id="m-imp" class="ov"><div class="modal" style="max-width:640px">
+  <h3 id="imp-tit">Vista previa</h3>
+  <p class="sub" id="imp-res" style="margin-bottom:12px"></p>
+  <div style="max-height:44vh;overflow:auto"><table><tbody id="imp-tb"></tbody></table></div>
+  <div class="mbtns"><button class="btn ghost" onclick="cerrarModal('m-imp')">Cancelar</button><button id="imp-ok" class="btn" onclick="confirmarImport()">Importar</button></div>
 </div></div>
 
 <!-- MODAL CONFIRMAR -->
@@ -594,14 +620,14 @@ function vincular() {
 }
 
 /* ---------- ADMIN ---------- */
-const TITULOS = { dashboard: 'Dashboard', empleados: 'Gestión de personal', biometria: 'Registro biométrico', reportes: 'Reportes', config: 'Configuración' };
+const TITULOS = { dashboard: 'Dashboard', empleados: 'Gestión de personal', biometria: 'Registro biométrico', plantillas: 'Plantillas Excel', reportes: 'Reportes', config: 'Configuración' };
 function toggleMenu() {
   const app = $('s-admin');
   if (window.matchMedia('(max-width:900px)').matches) app.classList.toggle('open'); else app.classList.toggle('collapsed');
 }
 function irSeccion(sec) {
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.sec === sec));
-  ['dashboard','empleados','biometria','reportes','config'].forEach(s => $('sec-' + s).classList.toggle('hidden', s !== sec));
+  ['dashboard','empleados','biometria','plantillas','reportes','config'].forEach(s => $('sec-' + s).classList.toggle('hidden', s !== sec));
   $('titulo').textContent = TITULOS[sec];
   $('s-admin').classList.remove('open');
 }
@@ -805,6 +831,92 @@ function revocar(dni) {
   const p = DATA.lista.find(x => x.dni === dni);
   confirmar('¿Reiniciar huella?', (p ? p.nombre : 'El empleado') + ' deberá vincular su dispositivo otra vez.', () =>
     run('revocarBiometria', [SES, dni], r => { toast(r.msg, r.success ? 'ok' : 'err'); cargarDatos(); }));
+}
+/* Plantillas Excel */
+const COLS_EMP = ['DNI', 'Apellidos y nombres', 'Cargo', 'Nivel', 'Condición', 'Jornada (horas)', 'Tipo jornada', 'Rol'];
+const COLS_HOR = ['DNI', 'Desde', 'Hasta'].concat(['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].reduce((a, d) => a.concat([d + ' E1', d + ' S1', d + ' E2', d + ' S2']), []));
+let IMP = null;
+
+function crearLibro(tipo, c) {
+  const wb = new ExcelJS.Workbook(), emp = tipo === 'emp';
+  const ws = wb.addWorksheet(emp ? 'Empleados' : 'Horarios'), cols = emp ? COLS_EMP : COLS_HOR;
+  ws.addRow(cols).font = { bold: true };
+  cols.forEach((_, i) => { const k = ws.getColumn(i + 1); k.width = (emp && i === 1) ? 36 : 13; k.numFmt = '@'; });
+  const lista = (col, arr) => { for (let r = 2; r <= 300; r++) ws.getCell(col + r).dataValidation = { type: 'list', allowBlank: true, formulae: ['"' + arr.join(',') + '"'] }; };
+  if (emp) { lista('C', c.cargos.map(x => x.n)); lista('D', c.niveles); lista('E', c.condiciones); lista('G', ['HP', 'HC']); lista('H', ['EMPLEADO', 'ADMIN']); }
+  const t = wb.addWorksheet('Instrucciones');
+  (emp ? [
+    'Llena una fila por empleado en la hoja «Empleados». No borres la fila de títulos.',
+    'DNI: 8 dígitos. Si empieza con 0, escríbelo igual (el sistema también lo completa).',
+    'Cargo, Nivel, Condición, Tipo jornada y Rol: elige de la lista desplegable.',
+    'Jornada (horas): número, por ejemplo 30. Tipo: HP (pedagógicas) o HC (cronológicas).',
+    'Si el DNI ya existe se actualizan sus datos; si no, se crea el empleado.',
+    'Los horarios se cargan con la plantilla de Horarios.'
+  ] : [
+    'Una fila por empleado y por vigencia.',
+    'Desde y Hasta: formato AAAA-MM-DD (por ejemplo 2026-03-01). Hasta puede ir vacío.',
+    'Cada día tiene Entrada y Salida del turno 1 (E1, S1) y del turno 2 (E2, S2), en formato HH:MM (por ejemplo 07:20).',
+    'Deja vacío el día sin turno. El turno 2 es opcional.',
+    'Si ya existe un horario con la misma fecha de inicio se corrige; si no, se crea uno nuevo y el anterior termina el día previo.'
+  ]).forEach(l => t.addRow([l]));
+  t.getColumn(1).width = 110;
+  return wb;
+}
+
+function filasDeLibro(wb, tipo) {
+  const ws = wb.worksheets[0], n = tipo === 'emp' ? 8 : 31, out = [], p2 = x => ('0' + x).slice(-2);
+  const cel = (v, m) => {
+    if (v == null) return '';
+    if (typeof v === 'object' && !(v instanceof Date)) v = v.result != null ? v.result : (v.richText ? v.richText.map(x => x.text).join('') : (v.text || ''));
+    if (v instanceof Date) return m === 'h' ? p2(v.getUTCHours()) + ':' + p2(v.getUTCMinutes()) : v.toISOString().slice(0, 10);
+    if (typeof v === 'number' && m === 'h' && v > 0 && v < 1) { const t = Math.round(v * 1440); return p2(Math.floor(t / 60)) + ':' + p2(t % 60); }
+    v = String(v).trim();
+    const d = m === 'f' && v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    return d ? d[3] + '-' + p2(d[2]) + '-' + p2(d[1]) : v;
+  };
+  ws.eachRow((row, r) => {
+    if (r === 1) return;
+    const v = []; for (let i = 1; i <= n; i++) v.push(row.getCell(i).value);
+    if (!v.some(x => cel(x))) return;
+    if (tipo === 'emp') out.push({ n: r, dni: cel(v[0]), nombre: cel(v[1]), cargo: cel(v[2]), nivel: cel(v[3]), condicion: cel(v[4]), jornadaHoras: cel(v[5]), jornadaTipo: cel(v[6]), rol: cel(v[7]) });
+    else out.push({ n: r, dni: cel(v[0]), desde: cel(v[1], 'f'), hasta: cel(v[2], 'f'), h: v.slice(3).map(x => cel(x, 'h')) });
+  });
+  return out;
+}
+
+async function descargarPlantilla(tipo) {
+  if (!window.ExcelJS) return toast('No se pudo cargar el generador de Excel. Revisa tu conexión.', 'err');
+  const buf = await crearLibro(tipo, DATA.catalogos).xlsx.writeBuffer();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = tipo === 'emp' ? 'plantilla_empleados.xlsx' : 'plantilla_horarios.xlsx';
+  a.click();
+}
+async function leerExcel(tipo, input) {
+  const f = input.files[0]; input.value = '';
+  if (!f) return;
+  if (!window.ExcelJS) return toast('No se pudo cargar el lector de Excel. Revisa tu conexión.', 'err');
+  const wb = new ExcelJS.Workbook();
+  try { await wb.xlsx.load(await f.arrayBuffer()); } catch (e) { return toast('No se pudo leer el archivo. Usa un .xlsx.', 'err'); }
+  const filas = filasDeLibro(wb, tipo);
+  if (!filas.length) return toast('El archivo no tiene filas con datos.', 'err');
+  IMP = { tipo: tipo, filas: filas };
+  run(tipo === 'emp' ? 'importarEmpleados' : 'importarHorarios', [SES, filas, true], mostrarImp);
+}
+function mostrarImp(r) {
+  const ok = r.resultados.filter(x => x.ok).length, mal = r.resultados.length - ok;
+  $('imp-tit').textContent = 'Vista previa: ' + (IMP.tipo === 'emp' ? 'empleados' : 'horarios');
+  $('imp-res').innerHTML = '<b style="color:var(--ok)">' + ok + ' válidas</b> · <b style="color:' + (mal ? 'var(--bad)' : 'var(--muted)') + '">' + mal + ' con errores</b>. Solo se importan las válidas.';
+  $('imp-tb').innerHTML = r.resultados.map(x => '<tr><td>' + esc(x.fila) + '</td><td>' + esc(x.dni) + '</td><td>' +
+    (x.ok ? '<span class="badge b-ok">' + esc(x.accion) + '</span>' : '<span class="badge b-bad">error</span> ' + esc(x.msg)) + '</td></tr>').join('');
+  $('imp-ok').disabled = !ok; $('imp-ok').textContent = 'Importar ' + ok;
+  abrirModal('m-imp');
+}
+function confirmarImport() {
+  const b = $('imp-ok'); busy(b, true);
+  run(IMP.tipo === 'emp' ? 'importarEmpleados' : 'importarHorarios', [SES, IMP.filas, false], r => {
+    busy(b, false); cerrarModal('m-imp'); toast(r.aplicados + ' registros importados', 'ok'); cargarDatos();
+  });
 }
 
 mostrarRecordado();
