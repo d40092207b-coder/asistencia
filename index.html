@@ -145,6 +145,14 @@ tr:last-child td{border-bottom:0}
 .switch span::before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .switch input:checked+span{background:var(--ok)}
 .switch input:checked+span::before{transform:translateX(22px)}
+.mm{border-collapse:separate;border-spacing:0;font-size:12px}
+.mm th,.mm td{padding:5px 4px;text-align:center;min-width:27px;border-bottom:1px solid #f1f4f9}
+.mm th{font-size:11px;color:var(--muted);background:#fff;position:sticky;top:0}
+.mm td.n,.mm th.n{text-align:left;min-width:190px;position:sticky;left:0;background:#fff;font-size:13px;z-index:1}
+.mm td.we{background:#f4f6fb}.mm td.fe{background:#e2e8f0}
+.mm .cA{color:var(--ok);font-weight:700}.mm .ct{color:var(--warn);font-weight:700}.mm .cI{color:var(--bad);font-weight:800}
+.mm .cJ{color:var(--info);font-weight:700}.mm .cL{color:#7c3aed;font-weight:700}.mm .cP{color:#c2410c;font-weight:700}.mm .cH{color:#475569;font-weight:700}
+.mm tr.gr td{background:var(--bg);font-weight:700;text-align:left;font-size:12px;color:var(--muted)}
 /* Modales / toast */
 .ov{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
 .ov.show{display:flex}
@@ -244,6 +252,7 @@ tr:last-child td{border-bottom:0}
       <a data-sec="dashboard" class="on"><svg class="ic"><use href="#i-grid"/></svg>Dashboard</a>
       <a data-sec="empleados"><svg class="ic"><use href="#i-users"/></svg>Empleados</a>
       <a data-sec="biometria"><svg class="ic"><use href="#i-fp"/></svg>Biometría <span class="pill hidden" id="nav-pend">0</span></a>
+      <a data-sec="asistencia"><svg class="ic"><use href="#i-chart"/></svg>Asistencia mensual</a>
       <a data-sec="permisos"><svg class="ic"><use href="#i-shield"/></svg>Permisos y licencias</a>
       <a data-sec="plantillas"><svg class="ic"><use href="#i-grid"/></svg>Plantillas Excel</a>
       <a data-sec="reportes"><svg class="ic"><use href="#i-chart"/></svg>Reportes <span class="soon">Pronto</span></a>
@@ -292,6 +301,18 @@ tr:last-child td{border-bottom:0}
           <div class="card"><h3>Pendientes de vincular</h3><div id="bio-pend"></div></div>
         </div>
         <div class="card"><h3>Historial biométrico</h3><ul class="feed" id="bio-hist"></ul></div>
+      </div>
+
+      <div id="sec-asistencia" class="hidden">
+        <div class="card">
+          <div class="tools">
+            <input id="mm-mes" type="month" class="input" style="max-width:190px">
+            <select id="mm-nivel" class="input" style="max-width:200px"></select>
+            <button class="btn" onclick="cargarMatriz()">Ver</button>
+          </div>
+          <div id="mm-box" class="tbl-wrap"><div class="empty">Elige el mes y pulsa «Ver».</div></div>
+          <p class="sub" style="margin-top:12px;font-size:12px">A asistió · t tardanza (minutos) · I inasistencia injustificada · J justificada · L licencia sin goce · P permiso sin goce · H huelga o paro. Los días no laborables y feriados quedan sombreados; los días futuros, en blanco.</p>
+        </div>
       </div>
 
       <div id="sec-permisos" class="hidden">
@@ -375,6 +396,12 @@ tr:last-child td{border-bottom:0}
           <p class="sub" style="margin:0 0 14px">Una línea por tipo: «Nombre | Código | Unidad». Códigos: J justificada con goce, L licencia sin goce, P permiso sin goce, H huelga o paro, A cuenta como asistió. Unidad: días u horas.</p>
           <div class="field"><textarea id="cfg-tipos" class="input" rows="7"></textarea></div>
           <button class="btn" onclick="guardarTipos()">Guardar tipos</button>
+        </div>
+        <div class="card" style="max-width:660px;margin-top:18px">
+          <h3>Feriados y días no laborables</h3>
+          <p class="sub" style="margin:0 0 14px">Una línea por fecha: «AAAA-MM-DD | Descripción». En esos días no se declara inasistencia.</p>
+          <div class="field"><textarea id="cfg-feriados" class="input" rows="6" placeholder="2026-12-08 | Inmaculada Concepción"></textarea></div>
+          <button class="btn" onclick="guardarFeriados()">Guardar feriados</button>
         </div>
       </div>
     </div>
@@ -656,17 +683,18 @@ function vincular() {
 }
 
 /* ---------- ADMIN ---------- */
-const TITULOS = { dashboard: 'Dashboard', empleados: 'Gestión de personal', biometria: 'Registro biométrico', permisos: 'Permisos y licencias', plantillas: 'Plantillas Excel', reportes: 'Reportes', config: 'Configuración' };
+const TITULOS = { dashboard: 'Dashboard', empleados: 'Gestión de personal', biometria: 'Registro biométrico', asistencia: 'Asistencia mensual', permisos: 'Permisos y licencias', plantillas: 'Plantillas Excel', reportes: 'Reportes', config: 'Configuración' };
 function toggleMenu() {
   const app = $('s-admin');
   if (window.matchMedia('(max-width:900px)').matches) app.classList.toggle('open'); else app.classList.toggle('collapsed');
 }
 function irSeccion(sec) {
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.sec === sec));
-  ['dashboard','empleados','biometria','permisos','plantillas','reportes','config'].forEach(s => $('sec-' + s).classList.toggle('hidden', s !== sec));
+  ['dashboard','empleados','biometria','asistencia','permisos','plantillas','reportes','config'].forEach(s => $('sec-' + s).classList.toggle('hidden', s !== sec));
   $('titulo').textContent = TITULOS[sec];
   $('s-admin').classList.remove('open');
   if (sec === 'permisos') cargarPermisos();
+  if (sec === 'asistencia') cargarMatriz();
 }
 document.querySelectorAll('.nav a').forEach(a => a.addEventListener('click', () => irSeccion(a.dataset.sec)));
 
@@ -687,7 +715,7 @@ function renderTodo() {
 
   const ring = ringHTML(s);
   $('dash-ring').innerHTML = ring; $('bio-ring').innerHTML = ring;
-  llenarSelects(); llenarPermisos(); renderEmpleados(); renderPendientes();
+  llenarSelects(); llenarPermisos(); llenarMatriz(); renderEmpleados(); renderPendientes();
   renderConfig();
 
   $('bio-hist').innerHTML = DATA.historial.length ? DATA.historial.map(h =>
@@ -789,6 +817,7 @@ function guardarEdicion() {
 function renderConfig() {
   $('cfg-huella').checked = !!(DATA.config && DATA.config.huellaObligatoria);
   $('cfg-tipos').value = (DATA.tipos || []).map(x => x.n + ' | ' + x.c + ' | ' + x.u).join('\n');
+  $('cfg-feriados').value = (DATA.feriados || []).map(x => x.f + ' | ' + x.n).join('\n');  
   const ct = DATA.catalogos;
   if (ct) { $('cat-cargos').value = ct.cargos.map(x => x.n + ' | ' + x.g).join('\n'); $('cat-niveles').value = ct.niveles.join('\n'); $('cat-conds').value = ct.condiciones.join('\n'); }
   const mc = (DATA.config && DATA.config.marcacion) || { salidaAnticipacionMin: 30, permitirAnticipacion: true };
@@ -869,6 +898,41 @@ function revocar(dni) {
   const p = DATA.lista.find(x => x.dni === dni);
   confirmar('¿Reiniciar huella?', (p ? p.nombre : 'El empleado') + ' deberá vincular su dispositivo otra vez.', () =>
     run('revocarBiometria', [SES, dni], r => { toast(r.msg, r.success ? 'ok' : 'err'); cargarDatos(); }));
+}
+/* Asistencia mensual y feriados */
+function llenarMatriz() {
+  const v = $('mm-nivel').value;
+  $('mm-nivel').innerHTML = '<option value="">Todos los niveles</option>' + ((DATA.catalogos && DATA.catalogos.niveles) || []).map(x => '<option>' + esc(x) + '</option>').join('');
+  $('mm-nivel').value = v;
+  if (!$('mm-mes').value) $('mm-mes').value = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+}
+function cargarMatriz() {
+  const m = $('mm-mes').value;
+  if (!m) return toast('Elige el mes.', 'err');
+  $('mm-box').innerHTML = '<div class="empty">Calculando…</div>';
+  run('matrizMes', [SES, m.slice(0, 4), m.slice(5, 7), $('mm-nivel').value], r => {
+    const L = ['D', 'L', 'M', 'M', 'J', 'V', 'S'], fer = {};
+    (DATA.feriados || []).forEach(x => fer[x.f] = 1);
+    let h = '<table class="mm"><thead><tr><th class="n">Empleado</th>';
+    for (let d = 1; d <= r.nd; d++) { const w = new Date(r.anio, r.mes - 1, d).getDay(); h += '<th>' + d + '<br>' + L[w] + '</th>'; }
+    h += '<th>I</th><th>Tard. (min)</th><th>Perm. SG</th><th>L</th><th>H</th></tr></thead><tbody>';
+    let g = '';
+    r.filas.forEach(f => {
+      if (f.grupo !== g) { g = f.grupo; h += '<tr class="gr"><td class="n" colspan="' + (r.nd + 6) + '">' + esc(g) + '</td></tr>'; }
+      h += '<tr><td class="n">' + esc(f.nombre) + '<br><small style="color:var(--muted)">' + esc(f.cargo || 'Sin cargo') + '</small></td>';
+      f.celdas.forEach((c, i) => {
+        const w = new Date(r.anio, r.mes - 1, i + 1).getDay(), fe = fer[r.anio + '-' + ('0' + r.mes).slice(-2) + '-' + ('0' + (i + 1)).slice(-2)];
+        h += '<td class="' + (c.fer || fe ? 'fe' : (w === 0 || w === 6 ? 'we' : '')) + '"' + (c.o ? ' title="' + esc(c.o) + '"' : '') + '><span class="c' + c.c + '">' + (c.c === 't' ? 't(' + c.m + ')' : c.c) + (c.o ? '*' : '') + '</span></td>';
+      });
+      const t = f.tot;
+      h += '<td>' + (t.inasist || '–') + '</td><td>' + (t.tardMin || '–') + '</td><td>' + (t.permMin ? Math.floor(t.permMin / 60) + 'h ' + (t.permMin % 60) + 'm' : '–') + '</td><td>' + (t.licSG || '–') + '</td><td>' + (t.huelga || '–') + '</td></tr>';
+    });
+    $('mm-box').innerHTML = r.filas.length ? h + '</tbody></table>' : '<div class="empty">No hay empleados para ese nivel.</div>';
+  });
+}
+function guardarFeriados() {
+  const l = $('cfg-feriados').value.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const p = x.split('|').map(y => y.trim()); return { f: p[0], n: p[1] || '' }; });
+  run('guardarFeriados', [SES, l], r => { toast(r.success ? 'Feriados guardados' : r.msg, r.success ? 'ok' : 'err'); if (r.success) cargarDatos(); });
 }
 /* Permisos y licencias */
 function llenarPermisos() {
