@@ -442,7 +442,7 @@ tr:last-child td{border-bottom:0}
 /* ====== CONEXIÓN ======
    Si esta página está alojada fuera de Apps Script (GitHub Pages, etc.), pega aquí la URL
    de tu implementación de Apps Script (termina en /exec). Dentro de Apps Script se ignora. */
-const API_URL = 'https://script.google.com/macros/s/AKfycby6FIlJkVO0oJv5XscQ-8w1nZhtCuf734umPT3mmbtNKakG2CIMEi9HGALivw_hggI/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyj57Wm6ZD1IQuHLBQWrbeuRLEkn0FDaKLgc9T57umhiws-eZp6OXeZNs3u-QjkCdY/exec';
 if (!(window.google && google.script && google.script.run)) {
   const mk = (ok, ko) => new Proxy({}, { get: (_, fn) =>
     fn === 'withSuccessHandler' ? f => mk(f, ko) :
