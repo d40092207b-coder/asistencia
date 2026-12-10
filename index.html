@@ -244,6 +244,7 @@ tr:last-child td{border-bottom:0}
       <a data-sec="dashboard" class="on"><svg class="ic"><use href="#i-grid"/></svg>Dashboard</a>
       <a data-sec="empleados"><svg class="ic"><use href="#i-users"/></svg>Empleados</a>
       <a data-sec="biometria"><svg class="ic"><use href="#i-fp"/></svg>Biometría <span class="pill hidden" id="nav-pend">0</span></a>
+      <a data-sec="permisos"><svg class="ic"><use href="#i-shield"/></svg>Permisos y licencias</a>
       <a data-sec="plantillas"><svg class="ic"><use href="#i-grid"/></svg>Plantillas Excel</a>
       <a data-sec="reportes"><svg class="ic"><use href="#i-chart"/></svg>Reportes <span class="soon">Pronto</span></a>
       <a data-sec="config"><svg class="ic"><use href="#i-gear"/></svg>Configuración</a>
@@ -293,6 +294,35 @@ tr:last-child td{border-bottom:0}
         <div class="card"><h3>Historial biométrico</h3><ul class="feed" id="bio-hist"></ul></div>
       </div>
 
+      <div id="sec-permisos" class="hidden">
+        <div class="card" style="margin-bottom:20px">
+          <h3>Registrar permiso, licencia o papeleta</h3>
+          <div class="row2">
+            <div class="field"><label class="lb">Empleado</label><select id="pm-emp" class="input"></select></div>
+            <div class="field"><label class="lb">Tipo</label><select id="pm-tipo" class="input" onchange="pmTipo()"></select></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label class="lb">Fecha (o desde)</label><input id="pm-desde" type="date" class="input"></div>
+            <div class="field" id="pm-hastaw"><label class="lb">Hasta</label><input id="pm-hasta" type="date" class="input"></div>
+          </div>
+          <div class="row2 hidden" id="pm-horas">
+            <div class="field"><label class="lb">Hora de inicio</label><input id="pm-hd" type="time" class="input"></div>
+            <div class="field"><label class="lb">Hora de fin</label><input id="pm-hh" type="time" class="input"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label class="lb">Observación</label><input id="pm-obs" class="input"></div>
+            <div class="field"><label class="lb">N.º de documento / papeleta</label><input id="pm-doc" class="input"></div>
+          </div>
+          <button id="pm-btn" class="btn" onclick="registrarPermisoUI()">Registrar</button>
+        </div>
+        <div class="card"><h3>Registrados</h3>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>Empleado</th><th>Tipo</th><th>Fecha</th><th>Detalle</th><th></th></tr></thead>
+            <tbody id="pm-tb"></tbody>
+          </table></div>
+        </div>
+      </div>
+
       <div id="sec-plantillas" class="hidden">
         <div class="grid2">
           <div class="card"><h3>Empleados</h3>
@@ -339,6 +369,12 @@ tr:last-child td{border-bottom:0}
             <div class="field"><label class="lb">Condiciones</label><textarea id="cat-conds" class="input" rows="4"></textarea></div>
           </div>
           <button class="btn" onclick="guardarCatalogos()">Guardar catálogos</button>
+        </div>
+        <div class="card" style="max-width:660px;margin-top:18px">
+          <h3>Tipos de permiso y licencia</h3>
+          <p class="sub" style="margin:0 0 14px">Una línea por tipo: «Nombre | Código | Unidad». Códigos: J justificada con goce, L licencia sin goce, P permiso sin goce, H huelga o paro, A cuenta como asistió. Unidad: días u horas.</p>
+          <div class="field"><textarea id="cfg-tipos" class="input" rows="7"></textarea></div>
+          <button class="btn" onclick="guardarTipos()">Guardar tipos</button>
         </div>
       </div>
     </div>
@@ -406,7 +442,7 @@ tr:last-child td{border-bottom:0}
 /* ====== CONEXIÓN ======
    Si esta página está alojada fuera de Apps Script (GitHub Pages, etc.), pega aquí la URL
    de tu implementación de Apps Script (termina en /exec). Dentro de Apps Script se ignora. */
-const API_URL = 'https://script.google.com/macros/s/AKfycbyj57Wm6ZD1IQuHLBQWrbeuRLEkn0FDaKLgc9T57umhiws-eZp6OXeZNs3u-QjkCdY/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycby6FIlJkVO0oJv5XscQ-8w1nZhtCuf734umPT3mmbtNKakG2CIMEi9HGALivw_hggI/exec';
 if (!(window.google && google.script && google.script.run)) {
   const mk = (ok, ko) => new Proxy({}, { get: (_, fn) =>
     fn === 'withSuccessHandler' ? f => mk(f, ko) :
@@ -620,16 +656,17 @@ function vincular() {
 }
 
 /* ---------- ADMIN ---------- */
-const TITULOS = { dashboard: 'Dashboard', empleados: 'Gestión de personal', biometria: 'Registro biométrico', plantillas: 'Plantillas Excel', reportes: 'Reportes', config: 'Configuración' };
+const TITULOS = { dashboard: 'Dashboard', empleados: 'Gestión de personal', biometria: 'Registro biométrico', permisos: 'Permisos y licencias', plantillas: 'Plantillas Excel', reportes: 'Reportes', config: 'Configuración' };
 function toggleMenu() {
   const app = $('s-admin');
   if (window.matchMedia('(max-width:900px)').matches) app.classList.toggle('open'); else app.classList.toggle('collapsed');
 }
 function irSeccion(sec) {
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.sec === sec));
-  ['dashboard','empleados','biometria','plantillas','reportes','config'].forEach(s => $('sec-' + s).classList.toggle('hidden', s !== sec));
+  ['dashboard','empleados','biometria','permisos','plantillas','reportes','config'].forEach(s => $('sec-' + s).classList.toggle('hidden', s !== sec));
   $('titulo').textContent = TITULOS[sec];
   $('s-admin').classList.remove('open');
+  if (sec === 'permisos') cargarPermisos();
 }
 document.querySelectorAll('.nav a').forEach(a => a.addEventListener('click', () => irSeccion(a.dataset.sec)));
 
@@ -650,7 +687,7 @@ function renderTodo() {
 
   const ring = ringHTML(s);
   $('dash-ring').innerHTML = ring; $('bio-ring').innerHTML = ring;
-  llenarSelects(); renderEmpleados(); renderPendientes();
+  llenarSelects(); llenarPermisos(); renderEmpleados(); renderPendientes();
   renderConfig();
 
   $('bio-hist').innerHTML = DATA.historial.length ? DATA.historial.map(h =>
@@ -751,6 +788,7 @@ function guardarEdicion() {
 /* Configuración y eliminación */
 function renderConfig() {
   $('cfg-huella').checked = !!(DATA.config && DATA.config.huellaObligatoria);
+  $('cfg-tipos').value = (DATA.tipos || []).map(x => x.n + ' | ' + x.c + ' | ' + x.u).join('\n');
   const ct = DATA.catalogos;
   if (ct) { $('cat-cargos').value = ct.cargos.map(x => x.n + ' | ' + x.g).join('\n'); $('cat-niveles').value = ct.niveles.join('\n'); $('cat-conds').value = ct.condiciones.join('\n'); }
   const mc = (DATA.config && DATA.config.marcacion) || { salidaAnticipacionMin: 30, permitirAnticipacion: true };
@@ -832,16 +870,57 @@ function revocar(dni) {
   confirmar('¿Reiniciar huella?', (p ? p.nombre : 'El empleado') + ' deberá vincular su dispositivo otra vez.', () =>
     run('revocarBiometria', [SES, dni], r => { toast(r.msg, r.success ? 'ok' : 'err'); cargarDatos(); }));
 }
+/* Permisos y licencias */
+function llenarPermisos() {
+  const l = DATA.lista.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)), v = $('pm-emp').value, t = $('pm-tipo').value;
+  $('pm-emp').innerHTML = '<option value="">Elige empleado</option>' + l.map(p => '<option value="' + esc(p.dni) + '">' + esc(p.nombre) + '</option>').join('');
+  $('pm-emp').value = v;
+  $('pm-tipo').innerHTML = (DATA.tipos || []).map(x => '<option>' + esc(x.n) + '</option>').join('');
+  if (t) $('pm-tipo').value = t;
+  pmTipo();
+}
+function pmTipo() {
+  const x = (DATA.tipos || []).find(y => y.n === $('pm-tipo').value), h = !!x && x.u === 'horas';
+  $('pm-horas').classList.toggle('hidden', !h); $('pm-hastaw').classList.toggle('hidden', h);
+}
+function registrarPermisoUI() {
+  const p = { dni: $('pm-emp').value, tipo: $('pm-tipo').value, desde: $('pm-desde').value, hasta: $('pm-hasta').value,
+    hd: $('pm-hd').value, hh: $('pm-hh').value, obs: $('pm-obs').value.trim(), doc: $('pm-doc').value.trim() };
+  if (!p.dni) return toast('Elige el empleado.', 'err');
+  const b = $('pm-btn'); busy(b, true);
+  run('registrarPermiso', [SES, p], r => {
+    busy(b, false); toast(r.msg, r.success ? 'ok' : 'err');
+    if (r.success) { $('pm-obs').value = ''; $('pm-doc').value = ''; cargarPermisos(); }
+  });
+}
+function cargarPermisos() {
+  run('listarPermisos', [SES], rows => {
+    $('pm-tb').innerHTML = rows.length ? rows.map(r => '<tr><td>' + esc(r.nombre) + '<br><small style="color:var(--muted)">' + esc(r.dni) + '</small></td><td>' +
+      esc(r.tipo) + ' <span class="badge b-gray">' + esc(r.codigo) + '</span></td><td>' + esc(r.desde) + (r.hasta && r.hasta !== r.desde ? ' → ' + esc(r.hasta) : '') +
+      (r.hd ? '<br><small style="color:var(--muted)">' + esc(r.hd) + '–' + esc(r.hh) + '</small>' : '') + '</td><td style="color:var(--muted);font-size:13px">' +
+      esc(r.obs || '') + (r.doc ? '<br>N.º ' + esc(r.doc) : '') + '</td><td style="text-align:right"><button class="btn danger sm" onclick="quitarPermiso(\'' + esc(r.id) + '\')">Eliminar</button></td></tr>').join('')
+      : '<tr><td colspan="5"><div class="empty">Aún no hay permisos registrados.</div></td></tr>';
+  });
+}
+function quitarPermiso(id) {
+  confirmar('¿Eliminar este permiso?', 'El día volverá a evaluarse con las marcas reales.', () =>
+    run('eliminarPermiso', [SES, id], r => { toast(r.msg, r.success ? 'ok' : 'err'); cargarPermisos(); }));
+}
+function guardarTipos() {
+  const t = $('cfg-tipos').value.split('\n').map(x => x.trim()).filter(Boolean).map(l => { const p = l.split('|').map(x => x.trim()); return { n: p[0], c: p[1] || '', u: p[2] || '' }; });
+  run('guardarTiposPermiso', [SES, t], r => { toast(r.success ? 'Tipos guardados' : r.msg, r.success ? 'ok' : 'err'); if (r.success) cargarDatos(); });
+}
 /* Plantillas Excel */
 const COLS_EMP = ['DNI', 'Apellidos y nombres', 'Cargo', 'Nivel', 'Condición', 'Jornada (horas)', 'Tipo jornada', 'Rol'];
-const COLS_HOR = ['DNI', 'Desde', 'Hasta'].concat(['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].reduce((a, d) => a.concat([d + ' E1', d + ' S1', d + ' E2', d + ' S2']), []));
+const COLS_HOR = ['DNI', 'Empleado (referencia)', 'Desde', 'Hasta'].concat(['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].reduce((a, d) => a.concat([d + ' E1', d + ' S1', d + ' E2', d + ' S2']), []));
 let IMP = null;
 
-function crearLibro(tipo, c) {
+function crearLibro(tipo, c, filas) {
   const wb = new ExcelJS.Workbook(), emp = tipo === 'emp';
   const ws = wb.addWorksheet(emp ? 'Empleados' : 'Horarios'), cols = emp ? COLS_EMP : COLS_HOR;
   ws.addRow(cols).font = { bold: true };
-  cols.forEach((_, i) => { const k = ws.getColumn(i + 1); k.width = (emp && i === 1) ? 36 : 13; k.numFmt = '@'; });
+  cols.forEach((_, i) => { const k = ws.getColumn(i + 1); k.width = i === 1 ? 36 : 13; k.numFmt = '@'; });
+  (filas || []).forEach(r => ws.addRow([r.dni, r.nombre, r.desde, r.hasta].concat(r.h)));
   const lista = (col, arr) => { for (let r = 2; r <= 300; r++) ws.getCell(col + r).dataValidation = { type: 'list', allowBlank: true, formulae: ['"' + arr.join(',') + '"'] }; };
   if (emp) { lista('C', c.cargos.map(x => x.n)); lista('D', c.niveles); lista('E', c.condiciones); lista('G', ['HP', 'HC']); lista('H', ['EMPLEADO', 'ADMIN']); }
   const t = wb.addWorksheet('Instrucciones');
@@ -853,7 +932,8 @@ function crearLibro(tipo, c) {
     'Si el DNI ya existe se actualizan sus datos; si no, se crea el empleado.',
     'Los horarios se cargan con la plantilla de Horarios.'
   ] : [
-    'Una fila por empleado y por vigencia.',
+    'Esta plantilla viene con el horario vigente de cada empleado. Quienes no tienen horario aparecen con las horas vacías: complétalo (incluida la fecha «Desde») y vuelve a subirla.',
+    'La columna «Empleado (referencia)» solo sirve para ubicarte; no se importa. Una fila por empleado y por vigencia.',
     'Desde y Hasta: formato AAAA-MM-DD (por ejemplo 2026-03-01). Hasta puede ir vacío.',
     'Cada día tiene Entrada y Salida del turno 1 (E1, S1) y del turno 2 (E2, S2), en formato HH:MM (por ejemplo 07:20).',
     'Deja vacío el día sin turno. El turno 2 es opcional.',
@@ -864,7 +944,7 @@ function crearLibro(tipo, c) {
 }
 
 function filasDeLibro(wb, tipo) {
-  const ws = wb.worksheets[0], n = tipo === 'emp' ? 8 : 31, out = [], p2 = x => ('0' + x).slice(-2);
+  const ws = wb.worksheets[0], n = tipo === 'emp' ? 8 : 32, out = [], p2 = x => ('0' + x).slice(-2);
   const cel = (v, m) => {
     if (v == null) return '';
     if (typeof v === 'object' && !(v instanceof Date)) v = v.result != null ? v.result : (v.richText ? v.richText.map(x => x.text).join('') : (v.text || ''));
@@ -879,14 +959,19 @@ function filasDeLibro(wb, tipo) {
     const v = []; for (let i = 1; i <= n; i++) v.push(row.getCell(i).value);
     if (!v.some(x => cel(x))) return;
     if (tipo === 'emp') out.push({ n: r, dni: cel(v[0]), nombre: cel(v[1]), cargo: cel(v[2]), nivel: cel(v[3]), condicion: cel(v[4]), jornadaHoras: cel(v[5]), jornadaTipo: cel(v[6]), rol: cel(v[7]) });
-    else out.push({ n: r, dni: cel(v[0]), desde: cel(v[1], 'f'), hasta: cel(v[2], 'f'), h: v.slice(3).map(x => cel(x, 'h')) });
+    else out.push({ n: r, dni: cel(v[0]), desde: cel(v[2], 'f'), hasta: cel(v[3], 'f'), h: v.slice(4).map(x => cel(x, 'h')) });
   });
   return out;
 }
 
 async function descargarPlantilla(tipo) {
   if (!window.ExcelJS) return toast('No se pudo cargar el generador de Excel. Revisa tu conexión.', 'err');
-  const buf = await crearLibro(tipo, DATA.catalogos).xlsx.writeBuffer();
+  let filas = [];
+  if (tipo === 'hor') {
+    filas = await new Promise(ok => google.script.run.withSuccessHandler(ok).withFailureHandler(e => { fallo(e); ok(null); }).exportarHorarios(SES));
+    if (!filas) return;
+  }
+  const buf = await crearLibro(tipo, DATA.catalogos, filas).xlsx.writeBuffer();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   a.download = tipo === 'emp' ? 'plantilla_empleados.xlsx' : 'plantilla_horarios.xlsx';
