@@ -241,7 +241,7 @@ tr:last-child td{border-bottom:0}
       <div id="e-nota" style="text-align:center;color:var(--muted);font-size:13px"></div>
 
       <div class="bio-box" id="bio-box"></div>
-      <div style="text-align:center"><button class="linkbtn" onclick="salir()">Cerrar sesión</button></div>
+      <div style="text-align:center"><button id="e-volver" class="linkbtn hidden" onclick="volverPanel()">← Volver al panel</button> <button class="linkbtn" onclick="salir()">Cerrar sesión</button></div>
     </div>
   </div>
 </section>
@@ -260,7 +260,8 @@ tr:last-child td{border-bottom:0}
       <a data-sec="reportes"><svg class="ic"><use href="#i-chart"/></svg>Reportes <span class="soon">Pronto</span></a>
       <a data-sec="config"><svg class="ic"><use href="#i-gear"/></svg>Configuración</a>
     </nav>
-    <div class="side-f"><a onclick="salir()"><svg class="ic"><use href="#i-out"/></svg>Cerrar sesión</a></div>
+      <div class="side-f"><a onclick="irMiAsistencia()"><svg class="ic"><use href="#i-fp"/></svg>Mi asistencia</a>
+      <a onclick="salir()"><svg class="ic"><use href="#i-out"/></svg>Cerrar sesión</a></div>
   </aside>
 
   <div class="main">
@@ -362,8 +363,35 @@ tr:last-child td{border-bottom:0}
         <p class="sub" style="margin-top:14px">Antes de guardar verás una vista previa con los errores de cada fila. Importa primero Empleados y después Horarios.</p>
       </div>
 
-      <div id="sec-reportes" class="hidden"><div class="card soon-card"><svg class="ic" style="width:40px;height:40px"><use href="#i-chart"/></svg><h3 style="margin-top:10px">Reportes detallados</h3>Disponible próximamente.</div></div>
+      <div id="sec-reportes" class="hidden">
+        <div class="card" style="max-width:720px">
+          <div class="tools">
+            <input id="rp-mes" type="month" class="input" style="max-width:190px">
+          </div>
+          <h3>Reporte consolidado por nivel</h3>
+          <p class="sub" style="margin:0 0 12px">Incluye el detallado por días y el consolidado de inasistencias, tardanzas y permisos.</p>
+          <div class="tools"><select id="rp-nivel" class="input" style="max-width:220px"></select>
+            <button class="btn" onclick="generarReporte('cons','pdf')">PDF</button>
+            <button class="btn ghost" onclick="generarReporte('cons','xlsx')">Excel</button></div>
+          <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+          <h3>Reporte individual</h3>
+          <div class="tools" style="margin-top:12px"><select id="rp-emp" class="input" style="max-width:320px"></select>
+            <button class="btn" onclick="generarReporte('ind','pdf')">PDF</button>
+            <button class="btn ghost" onclick="generarReporte('ind','xlsx')">Excel</button></div>
+          <p class="sub" style="font-size:12px;margin-top:14px">PDF: se abre una ventana lista para imprimir; elige «Guardar como PDF» (permite las ventanas emergentes). El reporte refleja los ajustes y regularizaciones.</p>
+        </div>
+      </div>
       <div id="sec-config" class="hidden">
+        <div class="card" style="max-width:660px;margin-bottom:18px">
+          <h3>Regla de tardanzas</h3>
+          <div class="cfg-row">
+            <div><b>Contar tardanzas como inasistencia</b>
+              <p class="sub" style="margin:4px 0 0">Activada: cada N tardanzas del mes suman 1 día de inasistencia injustificada en los reportes. Las tardanzas se siguen mostrando como t(minutos).</p></div>
+            <label class="switch"><input type="checkbox" id="rg-tercera"><span></span></label>
+          </div>
+          <div class="field" style="max-width:220px"><label class="lb">Cada cuántas tardanzas</label><input id="rg-n" type="number" min="2" max="10" class="input"></div>
+          <button class="btn" onclick="guardarReglas()">Guardar</button>
+        </div>
         <div class="card" style="max-width:660px">
           <h3>Seguridad de la marcación</h3>
           <div class="cfg-row">
@@ -404,6 +432,23 @@ tr:last-child td{border-bottom:0}
           <p class="sub" style="margin:0 0 14px">Una línea por fecha: «AAAA-MM-DD | Descripción». En esos días no se declara inasistencia.</p>
           <div class="field"><textarea id="cfg-feriados" class="input" rows="6" placeholder="2026-12-08 | Inmaculada Concepción"></textarea></div>
           <button class="btn" onclick="guardarFeriados()">Guardar feriados</button>
+        </div>
+        <div class="card" style="max-width:660px;margin-top:18px">
+          <h3>Datos de la institución y logo</h3>
+          <p class="sub" style="margin:0 0 14px">Se usan en el encabezado de los reportes.</p>
+          <div class="field"><label class="lb">Institución</label><input id="in-nombre" class="input"></div>
+          <div class="row2">
+            <div class="field"><label class="lb">DRE / UGEL</label><input id="in-ugel" class="input"></div>
+            <div class="field"><label class="lb">Ciudad</label><input id="in-ciudad" class="input"></div>
+          </div>
+          <div class="field"><label class="lb">Director(a) (firma del reporte)</label><input id="in-director" class="input"></div>
+          <div class="field"><label class="lb">Niveles: «Nivel | Texto del encabezado | Turno»</label><textarea id="in-niveles" class="input" rows="3"></textarea></div>
+          <button class="btn" onclick="guardarInstitucion()">Guardar datos</button>
+          <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+          <label class="lb">Logo</label>
+          <img id="cfg-logo" class="hidden" alt="Logo" style="max-height:90px;display:block;margin-bottom:10px">
+          <label class="btn ghost sm" style="cursor:pointer">Subir logo<input type="file" accept="image/png,image/jpeg" hidden onchange="subirLogo(this)"></label>
+          <button class="btn danger sm" onclick="quitarLogo()">Quitar</button>
         </div>
       </div>
     </div>
@@ -723,6 +768,7 @@ function irSeccion(sec) {
   $('s-admin').classList.remove('open');
   if (sec === 'permisos') cargarPermisos();
   if (sec === 'asistencia') cargarMatriz();
+  if (sec === 'config') mostrarLogo();
 }
 document.querySelectorAll('.nav a').forEach(a => a.addEventListener('click', () => irSeccion(a.dataset.sec)));
 
@@ -743,7 +789,7 @@ function renderTodo() {
 
   const ring = ringHTML(s);
   $('dash-ring').innerHTML = ring; $('bio-ring').innerHTML = ring;
-  llenarSelects(); llenarPermisos(); llenarMatriz(); renderEmpleados(); renderPendientes();
+  llenarSelects(); llenarPermisos(); llenarMatriz(); llenarReportes(); renderEmpleados(); renderPendientes();
   renderConfig();
 
   $('bio-hist').innerHTML = DATA.historial.length ? DATA.historial.map(h =>
@@ -846,6 +892,13 @@ function renderConfig() {
   $('cfg-huella').checked = !!(DATA.config && DATA.config.huellaObligatoria);
   $('cfg-tipos').value = (DATA.tipos || []).map(x => x.n + ' | ' + x.c + ' | ' + x.u).join('\n');
   $('cfg-feriados').value = (DATA.feriados || []).map(x => x.f + ' | ' + x.n).join('\n');  
+  const ins = DATA.institucion;
+  if (ins) {
+    $('in-nombre').value = ins.nombre; $('in-ugel').value = ins.ugel; $('in-ciudad').value = ins.ciudad; $('in-director').value = ins.director;
+    $('in-niveles').value = ins.niveles.map(x => x.n + ' | ' + x.t + ' | ' + x.turno).join('\n');
+  }
+  const rg = DATA.reglas || { terceraActiva: false, terceraN: 3 };
+  $('rg-tercera').checked = !!rg.terceraActiva; $('rg-n').value = rg.terceraN;
   const ct = DATA.catalogos;
   if (ct) { $('cat-cargos').value = ct.cargos.map(x => x.n + ' | ' + x.g).join('\n'); $('cat-niveles').value = ct.niveles.join('\n'); $('cat-conds').value = ct.condiciones.join('\n'); }
   const mc = (DATA.config && DATA.config.marcacion) || { salidaAnticipacionMin: 30, permitirAnticipacion: true };
@@ -927,6 +980,159 @@ function revocar(dni) {
   confirmar('¿Reiniciar huella?', (p ? p.nombre : 'El empleado') + ' deberá vincular su dispositivo otra vez.', () =>
     run('revocarBiometria', [SES, dni], r => { toast(r.msg, r.success ? 'ok' : 'err'); cargarDatos(); }));
 }
+/* Reportes */
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const LEYENDA = [['A', 'Día laborado'], ['I', 'Inasistencia injustificada'], ['t', 'Tardanza (minutos)'], ['J', 'Inasistencia justificada (licencia, permiso, vacaciones)'],
+  ['L', 'Licencia sin goce de remuneraciones'], ['P', 'Permiso sin goce de remuneraciones'], ['H', 'Huelga o paro']];
+
+function llenarReportes() {
+  const v = $('rp-emp').value, vn = $('rp-nivel').value;
+  $('rp-nivel').innerHTML = '<option value="">Todos los niveles</option>' + ((DATA.catalogos && DATA.catalogos.niveles) || []).map(x => '<option>' + esc(x) + '</option>').join('');
+  $('rp-nivel').value = vn;
+  $('rp-emp').innerHTML = '<option value="">Elige empleado</option>' + DATA.lista.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(p => '<option value="' + esc(p.dni) + '">' + esc(p.nombre) + '</option>').join('');
+  $('rp-emp').value = v;
+  if (!$('rp-mes').value) $('rp-mes').value = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+}
+
+function repConsolidado(r, nivel) {
+  const ins = DATA.institucion || {}, nv = (ins.niveles || []).filter(x => x.n === nivel)[0] || {};
+  const per = MESES[r.mes - 1].toUpperCase() + ' / ' + r.anio;
+  const cab = [['DRE/UGEL', ins.ugel || ''], ['I.E.', ins.nombre || ''], ['Nivel/Modalidad Educativa', nv.t || nivel || 'Todos los niveles'], ['Turno', nv.turno || ''], ['PERIODO (mes/año)', per]];
+  const pie = [(ins.ciudad || '') + ', ' + new Date().toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' }), 'Director' + (ins.director ? ': ' + ins.director : '')];
+  const rot = { Directivo: 'DIRECTIVO - JERARQUICO', Docente: 'DOCENTE' + (nivel ? ' - EDUCACION ' + nivel.toUpperCase() : ''), Auxiliar: 'AUXILIAR DE EDUCACION' };
+  const base = ['N°', 'DNI', 'Apellidos y Nombres', 'Cargo', 'Condición', 'Jor. Lab.'];
+  const fer = {}; (DATA.feriados || []).forEach(x => fer[x.f] = 1);
+  const f1 = [], f2 = [], hm = m => Math.floor(m / 60) || '-', mn = m => (m % 60) || '-';
+  let g = '', n = 0;
+  r.filas.forEach(f => {
+    if (f.grupo !== g) { g = f.grupo; f1.push({ g: rot[g] || g }); f2.push({ g: rot[g] || g }); }
+    n++;
+    const ini = [n, f.dni, f.nombre, f.cargo, f.condicion, f.jornada];
+    f1.push({ c: ini.concat(f.celdas.map(c => c.c === 't' ? 't(' + c.m + ')' : c.c)), k: ['', '', 'l', 'l', 'l', ''].concat(f.celdas.map((c, i) => {
+      const dt = new Date(r.anio, r.mes - 1, i + 1), w = dt.getDay(), key = r.anio + '-' + ('0' + r.mes).slice(-2) + '-' + ('0' + (i + 1)).slice(-2);
+      return (w === 0 || w === 6 || fer[key] || c.fer ? 'we ' : '') + (c.c ? 'c' + c.c : '');
+    })) });
+    const t = f.tot, obs = [];
+    if (t.licSG) obs.push('Licencia sin goce: ' + t.licSG + ' día(s)');
+    if (t.terceras) obs.push(t.terceras + ' tardanza(s) computada(s) como inasistencia');
+    f2.push({ c: ini.concat([t.inasist || '-', hm(t.tardMin), mn(t.tardMin), hm(t.permMin), mn(t.permMin), t.huelga || '-', obs.join('; ')]), k: ['', '', 'l', 'l', 'l', ''].concat(['', '', '', '', '', '', 'l']) });
+  });
+  const dias = Array.from({ length: r.nd }, (_, i) => String(i + 1));
+  return { nombre: 'Reporte ' + (nivel || 'general') + ' ' + per.replace(' / ', '-'), orient: 'landscape', paginas: [
+    { hoja: 'Detallado', titulo: 'REPORTE DE ASISTENCIA DETALLADO', cab: cab, cols: base.concat(dias), w: [5, 11, 34, 16, 12, 8].concat(dias.map(() => 4.6)), filas: f1, leyenda: true, pie: pie },
+    { hoja: 'Consolidado', titulo: 'REPORTE CONSOLIDADO DE INASISTENCIA, TARDANZAS Y PERMISOS SIN GOCE DE REMUNERACIONES', cab: cab.slice(0, 4).concat([['PERIODO (mes/año)', per]]),
+      cols: base.concat(['Inasistencia (días)', 'Tardanzas (horas)', 'Tardanzas (minutos)', 'Permiso SG (horas)', 'Permiso SG (minutos)', 'Huelga/Paro (días)', 'Observaciones']),
+      w: [5, 11, 34, 16, 12, 8, 12, 10, 10, 10, 10, 12, 44], filas: f2, nota: '(*) Hora y minuto cronológico', pie: pie }] };
+}
+
+function repIndividual(r) {
+  const ins = DATA.institucion || {}, e = r.emp, t = r.tot;
+  const cab = [['Empleado', e.nombre + ' (DNI ' + e.dni + ')'], ['Cargo', (e.cargo || '') + (e.condicion ? ' · ' + e.condicion : '')], ['Nivel', e.nivel || ''], ['Jornada laboral', e.jornada || ''],
+    ['Periodo', 'Desde ' + r.desde + ' hasta ' + r.hasta]];
+  const filas = r.filas.map(f => ({ c: [f.pe, f.ps, f.fecha, f.dow, f.e, f.s, f.ret || '', f.aus ? '1.0' : '', f.c, f.obs],
+    k: ['', '', '', '', '', '', '', '', f.c ? 'c' + f.c : '', 'l'] }));
+  const h = m => Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+  filas.push({ g: 'Totales: inasistencias ' + t.inasist + ' día(s) · tardanzas ' + t.tardMin + ' min · permiso sin goce ' + h(t.permMin) + ' · licencia sin goce ' + t.licSG + ' día(s)' + (t.huelga ? ' · huelga ' + t.huelga : '') });
+  return { nombre: 'Asistencia ' + e.nombre + ' ' + r.desde.slice(0, 7), orient: 'portrait', paginas: [{ hoja: 'Asistencia', titulo: 'TOTAL DE ASISTENCIA — ' + (ins.nombre || ''), cab: cab,
+    cols: ['Hora entrada prog.', 'Hora salida prog.', 'Fecha', 'Día', 'Entrada', 'Salida', 'Retardo (min)', 'Ausencia', 'Estado', 'Observación'], w: [12, 12, 12, 11, 9, 9, 10, 10, 8, 44], filas: filas, leyenda: true,
+    pie: [(ins.ciudad || '') + ', ' + new Date().toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' }), 'Director' + (ins.director ? ': ' + ins.director : '')] }] };
+}
+
+function htmlReporte(rep) {
+  const css = '<style>@page{size:A4 ' + rep.orient + ';margin:9mm}body{font-family:Arial,Helvetica,sans-serif;font-size:8.5px;color:#000}h2{text-align:center;color:#c00000;font-size:12px;margin:2px 0 6px}' +
+    'table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:1.5px 2px;text-align:center}th{background:#dde3ee}td.l{text-align:left}tr.g td{background:#d9d9d9;font-weight:bold;text-align:left}' +
+    '.cab td{border:0;text-align:left;font-size:9.5px;padding:0 4px}.we{background:#e4e4e4}.cI,.ct{color:#c00000;font-weight:bold}.cJ,.cL,.cP,.cH{font-weight:bold}.cA{color:#000}.pg{page-break-after:always}' +
+    '.firma{margin-top:26px;display:flex;justify-content:space-between;font-size:10px}.firma div{padding-top:3px;min-width:200px;text-align:center}.firma .f{border-top:1px solid #000}.ley{width:auto;margin-top:8px}.ley td{text-align:left;border:1px solid #000}</style>';
+  const pag = rep.paginas.map((p, i) => '<div' + (i < rep.paginas.length - 1 ? ' class="pg"' : '') + '>' +
+    (rep.logo ? '<img src="' + rep.logo + '" style="height:50px;float:left">' : '') + '<h2>' + esc(p.titulo) + '</h2>' +
+    '<table class="cab" style="width:auto;margin-bottom:5px">' + p.cab.map(x => '<tr><td><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</td></tr>').join('') + '</table>' +
+    '<table><thead><tr>' + p.cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' +
+    p.filas.map(f => f.g ? '<tr class="g"><td colspan="' + p.cols.length + '">' + esc(f.g) + '</td></tr>' : '<tr>' + f.c.map((v, j) => '<td class="' + esc(f.k[j] || '') + '">' + esc(v) + '</td>').join('') + '</tr>').join('') +
+    '</tbody></table>' + (p.nota ? '<div>' + esc(p.nota) + '</div>' : '') +
+    (p.leyenda ? '<table class="ley"><tr><td colspan="2"><b>LEYENDA</b></td></tr>' + LEYENDA.map(x => '<tr><td>' + x[0] + '</td><td>' + esc(x[1]) + '</td></tr>').join('') + '</table>' : '') +
+    '<div class="firma"><div>' + esc(p.pie[0]) + '</div><div class="f">' + esc(p.pie[1]) + '</div></div></div>').join('');
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(rep.nombre) + '</title>' + css + '</head><body>' + pag + '</body></html>';
+}
+
+function libroReporte(rep) {
+  const wb = new ExcelJS.Workbook();
+  rep.paginas.forEach(p => {
+    const ws = wb.addWorksheet(p.hoja);
+    ws.columns = p.w.map(w => ({ width: w }));
+    const t = ws.addRow(['', '', p.titulo]); t.font = { bold: true, size: 13, color: { argb: 'FFC00000' } };
+    p.cab.forEach(x => ws.addRow(['', '', x[0] + ': ' + x[1]]));
+    ws.addRow([]);
+    const h = ws.addRow(p.cols); h.font = { bold: true }; h.alignment = { horizontal: 'center', wrapText: true };
+    const filas = [h];
+    p.filas.forEach(f => {
+      if (f.g) { const r = ws.addRow([f.g]); ws.mergeCells(r.number, 1, r.number, p.cols.length); r.font = { bold: true }; r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } }; filas.push(r); }
+      else { const r = ws.addRow(f.c); r.alignment = { horizontal: 'center' }; filas.push(r); }
+    });
+    filas.forEach(r => r.eachCell({ includeEmpty: true }, c => { c.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } }; }));
+    if (p.nota) ws.addRow([p.nota]);
+    ws.addRow([]); p.pie.forEach(x => ws.addRow(['', '', x]));
+    if (p.leyenda) { ws.addRow([]); ws.addRow(['', '', 'LEYENDA']).font = { bold: true }; LEYENDA.forEach(x => ws.addRow(['', x[0], x[1]])); }
+    if (rep.logo) { const id = wb.addImage({ base64: rep.logo, extension: rep.logo.indexOf('image/jpeg') > 0 ? 'jpeg' : 'png' }); ws.addImage(id, { tl: { col: 0, row: 0 }, ext: { width: 62, height: 62 } }); ws.getRow(1).height = 48; }
+  });
+  return wb;
+}
+
+async function generarReporte(tipo, fmt) {
+  const m = $('rp-mes').value, nivel = $('rp-nivel').value, dni = $('rp-emp').value;
+  if (!m) return toast('Elige el mes.', 'err');
+  if (tipo === 'ind' && !dni) return toast('Elige el empleado.', 'err');
+  if (fmt === 'xlsx' && !window.ExcelJS) return toast('No se pudo cargar el generador de Excel. Revisa tu conexión.', 'err');
+  const w = fmt === 'pdf' ? window.open('', '_blank') : null;
+  if (fmt === 'pdf' && !w) return toast('Permite las ventanas emergentes para generar el PDF.', 'err');
+  const pedir = (fn, args) => new Promise(ok => google.script.run.withSuccessHandler(ok).withFailureHandler(e => { fallo(e); ok(null); })[fn](...args));
+  toast('Generando reporte…');
+  const logo = await new Promise(ok => google.script.run.withSuccessHandler(r => ok(r.logo)).withFailureHandler(() => ok('')).obtenerLogo(SES));
+  const datos = tipo === 'cons' ? await pedir('matrizMes', [SES, m.slice(0, 4), m.slice(5, 7), nivel]) : await pedir('reporteIndividual', [SES, dni, m.slice(0, 4), m.slice(5, 7)]);
+  if (!datos) { if (w) w.close(); return; }
+  const rep = tipo === 'cons' ? repConsolidado(datos, nivel) : repIndividual(datos);
+  rep.logo = logo;
+  if (fmt === 'pdf') { w.document.write(htmlReporte(rep)); w.document.close(); setTimeout(() => w.print(), 600); return; }
+  const buf = await libroReporte(rep).xlsx.writeBuffer(), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = rep.nombre.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') + '.xlsx';
+  a.click();
+}
+function guardarReglas() {
+  run('guardarReglas', [SES, { terceraActiva: $('rg-tercera').checked, terceraN: parseInt($('rg-n').value, 10) }],
+    r => { toast(r.success ? 'Reglas guardadas' : r.msg, r.success ? 'ok' : 'err'); if (r.success) cargarDatos(); });
+}
+/* Mi asistencia (administrador) */
+function irMiAsistencia() {
+  pantalla('s-emp'); $('e-volver').classList.remove('hidden'); $('s-admin').classList.remove('open');
+  cargarEmpleado();
+}
+function volverPanel() { clearInterval(clockT); pantalla('s-admin'); cargarDatos(); }
+
+/* Institución y logo */
+function guardarInstitucion() {
+  const niveles = $('in-niveles').value.split('\n').map(x => x.trim()).filter(Boolean).map(l => { const p = l.split('|').map(y => y.trim()); return { n: p[0], t: p[1] || '', turno: p[2] || '' }; });
+  run('guardarInstitucion', [SES, { nombre: $('in-nombre').value, ugel: $('in-ugel').value, ciudad: $('in-ciudad').value, director: $('in-director').value, niveles: niveles }],
+    r => { toast(r.success ? 'Datos guardados' : r.msg, r.success ? 'ok' : 'err'); if (r.success) cargarDatos(); });
+}
+function mostrarLogo() {
+  run('obtenerLogo', [SES], r => { $('cfg-logo').src = r.logo || ''; $('cfg-logo').classList.toggle('hidden', !r.logo); });
+}
+function subirLogo(input) {
+  const f = input.files[0]; input.value = '';
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 220 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let d = c.toDataURL('image/png');
+    if (d.length > 95000) d = c.toDataURL('image/jpeg', 0.85);
+    run('guardarLogo', [SES, d], r => { toast(r.msg, r.success ? 'ok' : 'err'); if (r.success) mostrarLogo(); });
+  };
+  img.onerror = () => toast('No se pudo leer la imagen.', 'err');
+  img.src = URL.createObjectURL(f);
+}
+function quitarLogo() { run('guardarLogo', [SES, ''], r => { toast(r.msg, 'ok'); mostrarLogo(); }); }
 /* Regularización de un día */
 let AJ = null;
 function abrirDia(dni, fecha) {
