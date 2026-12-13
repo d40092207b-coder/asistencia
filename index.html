@@ -255,6 +255,7 @@ tr:last-child td{border-bottom:0}
       <a data-sec="empleados"><svg class="ic"><use href="#i-users"/></svg>Empleados</a>
       <a data-sec="biometria"><svg class="ic"><use href="#i-fp"/></svg>Biometría <span class="pill hidden" id="nav-pend">0</span></a>
       <a data-sec="asistencia"><svg class="ic"><use href="#i-chart"/></svg>Asistencia mensual</a>
+      <a data-sec="asignaciones"><svg class="ic"><use href="#i-users"/></svg>Turnos y asignaciones</a>
       <a data-sec="permisos"><svg class="ic"><use href="#i-shield"/></svg>Permisos y licencias</a>
       <a data-sec="plantillas"><svg class="ic"><use href="#i-grid"/></svg>Plantillas Excel</a>
       <a data-sec="reportes"><svg class="ic"><use href="#i-chart"/></svg>Reportes <span class="soon">Pronto</span></a>
@@ -315,6 +316,29 @@ tr:last-child td{border-bottom:0}
           </div>
           <div id="mm-box" class="tbl-wrap"><div class="empty">Elige el mes y pulsa «Ver».</div></div>
           <p class="sub" style="margin-top:12px;font-size:12px">A asistió · t tardanza (minutos) · I inasistencia injustificada · J justificada · L licencia sin goce · P permiso sin goce · H huelga o paro. Los días no laborables y feriados quedan sombreados; los días futuros, en blanco.</p>
+        </div>
+      </div>
+
+      <div id="sec-asignaciones" class="hidden">
+        <div class="card" style="margin-bottom:20px">
+          <h3>Asignar un turno por fechas</h3>
+          <p class="sub" style="margin:0 0 14px">Define antes los bloques de hora y los turnos en Configuración. Un mismo turno se puede volver a asignar en otras fechas.</p>
+          <div class="row2">
+            <div class="field"><label class="lb">Turno</label><select id="as-turno" class="input"></select></div>
+            <div class="field"><label class="lb">Elegir todo un nivel</label><select id="as-nivel" class="input" onchange="selNivel()"></select></div>
+          </div>
+          <div class="field"><label class="lb">Empleados (puedes elegir varios)</label><select id="as-emp" class="input" multiple size="8"></select></div>
+          <div class="row2">
+            <div class="field"><label class="lb">Desde</label><input id="as-desde" type="date" class="input"></div>
+            <div class="field"><label class="lb">Hasta (opcional)</label><input id="as-hasta" type="date" class="input"></div>
+          </div>
+          <button id="as-btn" class="btn" onclick="guardarAsignacionUI()">Asignar</button>
+        </div>
+        <div class="card"><h3>Asignaciones</h3>
+          <div class="tbl-wrap"><table>
+            <thead><tr><th>Empleado</th><th>Turno</th><th>Desde</th><th>Hasta</th><th></th></tr></thead>
+            <tbody id="as-tb"></tbody>
+          </table></div>
         </div>
       </div>
 
@@ -382,6 +406,18 @@ tr:last-child td{border-bottom:0}
         </div>
       </div>
       <div id="sec-config" class="hidden">
+        <div class="card" style="max-width:660px;margin-bottom:18px">
+          <h3>Bloques de hora</h3>
+          <p class="sub" style="margin:0 0 14px">Una línea por bloque: «Nombre | Entrada | Salida». Ejemplo: HD-02 | 08:50 | 12:50</p>
+          <div class="field"><textarea id="cfg-bloques" class="input" rows="7"></textarea></div>
+          <button class="btn" onclick="guardarBloquesUI()">Guardar bloques</button>
+        </div>
+        <div class="card" style="max-width:660px;margin-bottom:18px">
+          <h3>Turnos semanales</h3>
+          <p class="sub" style="margin:0 0 14px">Una línea por turno: «Nombre | Lun | Mar | Mié | Jue | Vie | Sáb | Dom». En cada día escribe hasta 2 bloques separados por coma (por ejemplo HD-10,HRef-03) o déjalo vacío. Ejemplo:<br>T_Violeta | HD-02 | HD-04 | HD-04 | HD-10,HRef-03 | HD-02 | |</p>
+          <div class="field"><textarea id="cfg-turnos" class="input" rows="8"></textarea></div>
+          <button class="btn" onclick="guardarTurnosUI()">Guardar turnos</button>
+        </div>
         <div class="card" style="max-width:660px;margin-bottom:18px">
           <h3>Regla de tardanzas</h3>
           <div class="cfg-row">
@@ -756,18 +792,19 @@ function vincular() {
 }
 
 /* ---------- ADMIN ---------- */
-const TITULOS = { dashboard: 'Dashboard', empleados: 'Gestión de personal', biometria: 'Registro biométrico', asistencia: 'Asistencia mensual', permisos: 'Permisos y licencias', plantillas: 'Plantillas Excel', reportes: 'Reportes', config: 'Configuración' };
+const TITULOS = { dashboard: 'Dashboard', empleados: 'Gestión de personal', biometria: 'Registro biométrico', asistencia: 'Asistencia mensual', asignaciones: 'Turnos y asignaciones', permisos: 'Permisos y licencias', plantillas: 'Plantillas Excel', reportes: 'Reportes', config: 'Configuración' };
 function toggleMenu() {
   const app = $('s-admin');
   if (window.matchMedia('(max-width:900px)').matches) app.classList.toggle('open'); else app.classList.toggle('collapsed');
 }
 function irSeccion(sec) {
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.sec === sec));
-  ['dashboard','empleados','biometria','asistencia','permisos','plantillas','reportes','config'].forEach(s => $('sec-' + s).classList.toggle('hidden', s !== sec));
+  ['dashboard','empleados','biometria','asistencia','asignaciones','permisos','plantillas','reportes','config'].forEach(s => $('sec-' + s).classList.toggle('hidden', s !== sec));
   $('titulo').textContent = TITULOS[sec];
   $('s-admin').classList.remove('open');
   if (sec === 'permisos') cargarPermisos();
   if (sec === 'asistencia') cargarMatriz();
+  if (sec === 'asignaciones') cargarAsignaciones();
   if (sec === 'config') mostrarLogo();
 }
 document.querySelectorAll('.nav a').forEach(a => a.addEventListener('click', () => irSeccion(a.dataset.sec)));
@@ -789,7 +826,7 @@ function renderTodo() {
 
   const ring = ringHTML(s);
   $('dash-ring').innerHTML = ring; $('bio-ring').innerHTML = ring;
-  llenarSelects(); llenarPermisos(); llenarMatriz(); llenarReportes(); renderEmpleados(); renderPendientes();
+  llenarSelects(); llenarPermisos(); llenarMatriz(); llenarReportes(); llenarAsig(); renderEmpleados(); renderPendientes();
   renderConfig();
 
   $('bio-hist').innerHTML = DATA.historial.length ? DATA.historial.map(h =>
@@ -899,6 +936,8 @@ function renderConfig() {
   }
   const rg = DATA.reglas || { terceraActiva: false, terceraN: 3 };
   $('rg-tercera').checked = !!rg.terceraActiva; $('rg-n').value = rg.terceraN;
+  $('cfg-bloques').value = (DATA.bloques || []).map(x => x.n + ' | ' + x.e + ' | ' + x.s).join('\n');
+  $('cfg-turnos').value = (DATA.turnos || []).map(t => t.n + ' | ' + t.d.map(a => a.join(',')).join(' | ')).join('\n');
   const ct = DATA.catalogos;
   if (ct) { $('cat-cargos').value = ct.cargos.map(x => x.n + ' | ' + x.g).join('\n'); $('cat-niveles').value = ct.niveles.join('\n'); $('cat-conds').value = ct.condiciones.join('\n'); }
   const mc = (DATA.config && DATA.config.marcacion) || { salidaAnticipacionMin: 30, permitirAnticipacion: true };
@@ -979,6 +1018,50 @@ function revocar(dni) {
   const p = DATA.lista.find(x => x.dni === dni);
   confirmar('¿Reiniciar huella?', (p ? p.nombre : 'El empleado') + ' deberá vincular su dispositivo otra vez.', () =>
     run('revocarBiometria', [SES, dni], r => { toast(r.msg, r.success ? 'ok' : 'err'); cargarDatos(); }));
+}
+/* Bloques, turnos y asignaciones */
+function llenarAsig() {
+  const t = $('as-turno').value, n = $('as-nivel').value;
+  $('as-turno').innerHTML = (DATA.turnos || []).map(x => '<option>' + esc(x.n) + '</option>').join('');
+  if (t) $('as-turno').value = t;
+  $('as-nivel').innerHTML = '<option value="">—</option>' + ((DATA.catalogos && DATA.catalogos.niveles) || []).map(x => '<option>' + esc(x) + '</option>').join('');
+  $('as-nivel').value = n;
+  const sel = {}; Array.from($('as-emp').selectedOptions).forEach(o => sel[o.value] = 1);
+  $('as-emp').innerHTML = DATA.lista.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(p => '<option value="' + esc(p.dni) + '"' + (sel[p.dni] ? ' selected' : '') + '>' + esc(p.nombre) + (p.nivel ? ' · ' + esc(p.nivel) : '') + '</option>').join('');
+}
+function selNivel() {
+  const nv = $('as-nivel').value; if (!nv) return;
+  const ok = {}; DATA.lista.forEach(p => { if (p.nivel === nv) ok[p.dni] = 1; });
+  Array.from($('as-emp').options).forEach(o => { o.selected = !!ok[o.value]; });
+}
+function guardarAsignacionUI() {
+  const a = { turno: $('as-turno').value, dnis: Array.from($('as-emp').selectedOptions).map(o => o.value), desde: $('as-desde').value, hasta: $('as-hasta').value };
+  if (!a.turno) return toast('Primero crea un turno en Configuración.', 'err');
+  const b = $('as-btn'); busy(b, true);
+  run('guardarAsignacion', [SES, a], r => { busy(b, false); toast(r.msg, r.success ? 'ok' : 'err'); if (r.success) cargarAsignaciones(); });
+}
+function cargarAsignaciones() {
+  run('listarAsignaciones', [SES], rows => {
+    $('as-tb').innerHTML = rows.length ? rows.map(r => '<tr><td>' + esc(r.nombre) + '<br><small style="color:var(--muted)">' + esc(r.dni) + '</small></td><td>' + esc(r.turno) + '</td><td>' + esc(r.desde) + '</td><td>' +
+      (r.hasta ? esc(r.hasta) : '<span style="color:var(--muted)">sin fin</span>') + '</td><td style="text-align:right"><button class="btn danger sm" onclick="quitarAsignacion(\'' + esc(r.id) + '\')">Eliminar</button></td></tr>').join('')
+      : '<tr><td colspan="5"><div class="empty">Aún no hay asignaciones.</div></td></tr>';
+  });
+}
+function quitarAsignacion(id) {
+  confirmar('¿Eliminar esta asignación?', 'El empleado dejará de tener ese turno en esas fechas.', () =>
+    run('eliminarAsignacion', [SES, id], r => { toast(r.msg, r.success ? 'ok' : 'err'); cargarAsignaciones(); }));
+}
+function guardarBloquesUI() {
+  const l = $('cfg-bloques').value.split('\n').map(x => x.trim()).filter(Boolean).map(x => { const p = x.split('|').map(y => y.trim()); return { n: p[0], e: p[1] || '', s: p[2] || '' }; });
+  run('guardarBloques', [SES, l], r => { toast(r.success ? 'Bloques guardados' : r.msg, r.success ? 'ok' : 'err'); if (r.success) cargarDatos(); });
+}
+function guardarTurnosUI() {
+  const l = $('cfg-turnos').value.split('\n').map(x => x.trim()).filter(Boolean).map(x => {
+    const p = x.split('|').map(y => y.trim()), d = [];
+    for (let i = 1; i <= 7; i++) d.push((p[i] || '').split(',').map(z => z.trim()).filter(Boolean));
+    return { n: p[0], d: d };
+  });
+  run('guardarTurnos', [SES, l], r => { toast(r.success ? 'Turnos guardados' : r.msg, r.success ? 'ok' : 'err'); if (r.success) cargarDatos(); });
 }
 /* Reportes */
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
