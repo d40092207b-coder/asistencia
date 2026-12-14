@@ -213,7 +213,9 @@ tr:last-child td{border-bottom:0}
       <p class="sub" id="lg-quien">Toca el círculo para ingresar con tu huella</p>
       <div class="or"><span>o ingresa con tu DNI</span></div>
       <div class="field"><input id="dni-login" class="input" placeholder="Número de DNI" maxlength="8" inputmode="numeric" autocomplete="off" style="text-align:center;font-size:18px;letter-spacing:.2em"></div>
+      <div id="pin-box" class="field hidden"><input id="pin-login" type="password" class="input" placeholder="PIN de administrador (4 a 6 dígitos)" maxlength="6" inputmode="numeric" autocomplete="current-password" style="text-align:center;font-size:16px;letter-spacing:.2em"></div>
       <button id="btn-login" class="btn block" onclick="login()">Ingresar con DNI</button>
+      <button id="adm-link" class="linkbtn" onclick="toggleAdm()">Acceso administrativo</button>
       <div id="login-error" class="err"></div>
     </div>
   </div>
@@ -241,7 +243,7 @@ tr:last-child td{border-bottom:0}
       <div id="e-nota" style="text-align:center;color:var(--muted);font-size:13px"></div>
 
       <div class="bio-box" id="bio-box"></div>
-      <div style="text-align:center"><button id="e-volver" class="linkbtn hidden" onclick="volverPanel()">← Volver al panel</button> <button class="linkbtn" onclick="salir()">Cerrar sesión</button></div>
+      <div style="text-align:center"><button id="e-pin" class="linkbtn hidden" onclick="abrirCambioPin('', 'Cambia tu PIN (4 a 6 dígitos).')">Cambiar mi PIN</button><button id="e-volver" class="linkbtn hidden" onclick="volverPanel()">← Volver al panel</button> <button class="linkbtn" onclick="salir()">Cerrar sesión</button></div>
     </div>
   </div>
 </section>
@@ -407,6 +409,15 @@ tr:last-child td{border-bottom:0}
       </div>
       <div id="sec-config" class="hidden">
         <div class="card" style="max-width:660px;margin-bottom:18px">
+          <h3>Seguridad de acceso (administradores)</h3>
+          <div class="cfg-row">
+            <div><b>Exigir PIN a los administradores</b>
+              <p class="sub" style="margin:4px 0 0">El PIN solo lo usan los administradores; el personal (docentes, auxiliares) ingresa con su DNI. Activado: un administrador sin PIN no podrá entrar hasta que otro se lo genere. Desactivado: entra con su DNI y se le pide crear uno.</p></div>
+            <label class="switch"><input type="checkbox" id="sg-pin" onchange="guardarSeguridadUI(this)"><span></span></label>
+          </div>
+          <div id="sg-estado" class="cfg-note"></div>
+        </div>
+        <div class="card" style="max-width:660px;margin-bottom:18px">
           <h3>Bloques de hora</h3>
           <p class="sub" style="margin:0 0 14px">Una línea por bloque: «Nombre | Entrada | Salida». Ejemplo: HD-02 | 08:50 | 12:50</p>
           <div class="field"><textarea id="cfg-bloques" class="input" rows="7"></textarea></div>
@@ -566,6 +577,23 @@ tr:last-child td{border-bottom:0}
   <button class="btn sm" onclick="agregarMarcaUI()">Agregar marca</button>
   <div class="mbtns"><button class="btn ghost" onclick="cerrarModal('m-aj')">Cerrar</button></div>
 </div></div>
+<!-- MODAL CAMBIAR PIN -->
+<div id="m-cpin" class="ov"><div class="modal" style="max-width:380px">
+  <h3>PIN de acceso</h3>
+  <p class="sub" id="cp-nota" style="margin-bottom:14px"></p>
+  <div class="field"><label class="lb">PIN actual (si ya tienes uno)</label><input id="cp-act" type="password" class="input" maxlength="6" inputmode="numeric"></div>
+  <div class="field"><label class="lb">PIN nuevo</label><input id="cp-nueva" type="password" class="input" maxlength="6" inputmode="numeric"></div>
+  <div class="field"><label class="lb">Repite el PIN nuevo</label><input id="cp-rep" type="password" class="input" maxlength="6" inputmode="numeric"></div>
+  <div class="mbtns"><button class="btn ghost" onclick="cerrarModal('m-cpin')">Ahora no</button><button id="cp-btn" class="btn" onclick="guardarPinUI()">Guardar</button></div>
+</div></div>
+<!-- MODAL PIN TEMPORAL (ADMIN) -->
+<div id="m-pinadm" class="ov"><div class="modal" style="text-align:center;max-width:380px">
+  <h3>PIN temporal</h3>
+  <p class="sub" id="pa-nom"></p>
+  <div class="codebox" id="pa-pin"></div>
+  <p class="sub" style="font-size:13px">Entrégalo en persona. Se muestra solo ahora; la persona deberá crear su propio PIN al ingresar.</p>
+  <div class="mbtns"><button class="btn" onclick="cerrarModal('m-pinadm')">Listo</button></div>
+</div></div>
 <!-- MODAL CONFIRMAR -->
 <div id="m-conf" class="ov"><div class="modal" style="text-align:center">
   <h3 id="c-tit">¿Confirmar?</h3><p class="sub" id="c-txt" style="margin:8px 0 0"></p>
@@ -655,16 +683,18 @@ function entrar(res, dni) {
 }
 
 function login() {
-  const dni = $('dni-login').value, err = $('login-error'), btn = $('btn-login');
+  const dni = $('dni-login').value, pin = $('pin-login').value, err = $('login-error'), btn = $('btn-login');
   err.textContent = '';
   if (dni.length !== 8) { err.textContent = 'Ingresa un DNI de 8 dígitos.'; return; }
   busy(btn, true);
   google.script.run.withFailureHandler(e => { busy(btn, false); err.textContent = 'No se pudo conectar. Intenta de nuevo.'; })
     .withSuccessHandler(res => {
       busy(btn, false);
-      if (!res.valido) { err.textContent = res.msg; return; }
+      if (!res.valido) { err.textContent = res.msg; $('pin-login').value = ''; return; }
+      $('pin-login').value = '';
       entrar(res, dni);
-    }).iniciarSesion(dni);
+      if (res.pinTemporal || res.sinPin) abrirCambioPin(pin, res.pinTemporal ? 'Tu PIN es temporal. Crea uno nuevo (4 a 6 dígitos).' : 'Crea tu PIN para proteger tu cuenta (4 a 6 dígitos).');
+    }).iniciarSesion(dni, pin);
 }
 
 function loginHuella() {
@@ -860,7 +890,7 @@ function renderEmpleados() {
     '<tr><td><div class="who"><div class="av">' + esc(ini(p.nombre)) + '</div><div><b>' + esc(p.nombre) + '</b><small>DNI ' + esc(p.dni) + '</small></div></div></td>' +
     '<td>' + (p.cargo ? esc(p.cargo) : '<span style="color:var(--bad)">Sin cargo</span>') + '<br><small style="color:var(--muted)">' + (p.nivel ? esc(p.nivel) : '<span style="color:var(--bad)">Sin nivel</span>') + (p.rol === 'ADMIN' ? ' · Admin' : '') + '</small>' + '</td><td>' + badgeBio(p.bio) + '</td>' +
     '<td class="dias">' + (p.dias.length ? esc(p.dias.join(' ')) : '<span style="color:var(--bad);font-weight:700">Sin horario</span>') + '</td>' +
-    '<td style="color:var(--muted)">' + esc(p.ultima) + '</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" onclick="abrirEditar(\'' + esc(p.dni) + '\')">Editar</button> ' +
+    '<td style="color:var(--muted)">' + esc(p.ultima) + '</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" onclick="abrirEditar(\'' + esc(p.dni) + '\')">Editar</button> ' + (p.rol === 'ADMIN' ? '<button class="btn ghost sm" onclick="restablecerPinUI(\'' + esc(p.dni) + '\')">' + (p.tienePin ? 'Restablecer PIN' : 'Crear PIN') + '</button> ' : '') +
     (p.bio === 'Registrado'
       ? '<button class="btn danger sm" onclick="revocar(\'' + esc(p.dni) + '\')">Reiniciar huella</button>'
       : '<button class="btn sm" onclick="abrirHuella(\'' + esc(p.dni) + '\')">Registrar huella</button>') + '</td></tr>'
@@ -938,6 +968,9 @@ function renderConfig() {
   $('rg-tercera').checked = !!rg.terceraActiva; $('rg-n').value = rg.terceraN;
   $('cfg-bloques').value = (DATA.bloques || []).map(x => x.n + ' | ' + x.e + ' | ' + x.s).join('\n');
   $('cfg-turnos').value = (DATA.turnos || []).map(t => t.n + ' | ' + t.d.map(a => a.join(',')).join(' | ')).join('\n');
+  $('sg-pin').checked = !!(DATA.seguridad && DATA.seguridad.pinObligatorio);
+  const adm = DATA.lista.filter(p => p.rol === 'ADMIN'), sinPin = adm.filter(p => !p.tienePin);
+  $('sg-estado').innerHTML = '<b>' + (adm.length - sinPin.length) + ' de ' + adm.length + '</b> administradores ya tienen PIN.' + (sinPin.length ? '<br>Sin PIN: ' + sinPin.map(p => esc(p.nombre)).join(', ') + '.' : '');
   const ct = DATA.catalogos;
   if (ct) { $('cat-cargos').value = ct.cargos.map(x => x.n + ' | ' + x.g).join('\n'); $('cat-niveles').value = ct.niveles.join('\n'); $('cat-conds').value = ct.condiciones.join('\n'); }
   const mc = (DATA.config && DATA.config.marcacion) || { salidaAnticipacionMin: 30, permitirAnticipacion: true };
@@ -1063,6 +1096,40 @@ function guardarTurnosUI() {
   });
   run('guardarTurnos', [SES, l], r => { toast(r.success ? 'Turnos guardados' : r.msg, r.success ? 'ok' : 'err'); if (r.success) cargarDatos(); });
 }
+/* PIN */
+function toggleAdm() {
+  const b = $('pin-box'), mostrar = b.classList.contains('hidden');
+  b.classList.toggle('hidden', !mostrar); $('pin-login').value = '';
+  $('adm-link').textContent = mostrar ? 'Volver al acceso del personal' : 'Acceso administrativo';
+  if (mostrar) $('pin-login').focus();
+}
+function abrirCambioPin(actual, nota) {
+  $('cp-act').value = actual || ''; $('cp-nueva').value = ''; $('cp-rep').value = ''; $('cp-nota').textContent = nota || '';
+  abrirModal('m-cpin');
+}
+function guardarPinUI() {
+  const a = $('cp-act').value, n = $('cp-nueva').value, r = $('cp-rep').value;
+  if (!/^\d{4,6}$/.test(n)) return toast('El PIN debe tener entre 4 y 6 dígitos.', 'err');
+  if (n !== r) return toast('Los dos PIN nuevos no coinciden.', 'err');
+  const b = $('cp-btn'); busy(b, true);
+  run('cambiarPin', [SES, a, n], x => { busy(b, false); toast(x.msg, x.success ? 'ok' : 'err'); if (x.success) cerrarModal('m-cpin'); });
+}
+function restablecerPinUI(dni) {
+  const p = DATA.lista.find(x => x.dni === dni);
+  confirmar(p && p.tienePin ? '¿Restablecer el PIN?' : '¿Crear un PIN temporal?', 'Se generará un PIN temporal para ' + (p ? p.nombre : 'la persona') + '. El anterior, si existía, dejará de funcionar.', () =>
+    run('restablecerPin', [SES, dni], r => {
+      if (!r.success) return toast(r.msg, 'err');
+      $('pa-nom').textContent = r.nombre; $('pa-pin').textContent = r.pin; abrirModal('m-pinadm'); cargarDatos();
+    }));
+}
+function guardarSeguridadUI(cb) {
+  const guardar = v => run('guardarSeguridad', [SES, { pinObligatorio: v }], r => { toast(v ? 'PIN obligatorio activado' : 'PIN opcional activado', 'ok'); cargarDatos(); });
+  if (cb.checked) {
+    cb.checked = false;
+    const n = DATA.lista.filter(p => p.rol === 'ADMIN' && !p.tienePin).length;
+    confirmar('¿Exigir PIN a los administradores?', n ? n + ' administrador(es) sin PIN no podrán entrar hasta que les generes uno.' : 'Todos los administradores ya tienen PIN.', () => guardar(true));
+  } else guardar(false);
+}
 /* Reportes */
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const LEYENDA = [['A', 'Día laborado'], ['I', 'Inasistencia injustificada'], ['t', 'Tardanza (minutos)'], ['J', 'Inasistencia justificada (licencia, permiso, vacaciones)'],
@@ -1187,6 +1254,7 @@ function guardarReglas() {
 /* Mi asistencia (administrador) */
 function irMiAsistencia() {
   pantalla('s-emp'); $('e-volver').classList.remove('hidden'); $('s-admin').classList.remove('open');
+  $('e-pin').classList.remove('hidden');
   cargarEmpleado();
 }
 function volverPanel() { clearInterval(clockT); pantalla('s-admin'); cargarDatos(); }
@@ -1421,6 +1489,8 @@ function confirmarImport() {
 mostrarRecordado();
 $('dni-login').addEventListener('input', SOLO_NUM);
 $('dni-login').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+$('pin-login').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+$('pin-login').addEventListener('input', SOLO_NUM);
 $('ed-dni').addEventListener('input', SOLO_NUM);
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'token-input') vincular(); });
 </script>
